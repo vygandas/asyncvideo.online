@@ -10,6 +10,7 @@ entry="$bundle/online.asyncvideo.recorder.desktop"
 desktop-file-validate "$entry"
 grep -Fx 'Exec=AppRun %U' "$entry"
 cmp LICENSE "$bundle/resources/LICENSE.asyncvideo.txt"
+LINUX_RECORDER="$bundle/asyncvideo" pnpm test:launcher
 export LINUX_RECORDER="$bundle/AppRun"
 pnpm test:launcher
 pnpm test:native

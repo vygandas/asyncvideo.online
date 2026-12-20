@@ -11,7 +11,17 @@ chmod +x Asyncvideo-0.1.0.AppImage
 ./Asyncvideo-0.1.0.AppImage
 ~~~
 
-For app menu and Wayland integration, use an AppImage integration tool that installs the bundled *online.asyncvideo.recorder.desktop* entry. If you prefer your desktop's own shortcut settings, point a custom shortcut at the full, stable AppImage path. Launching again shows the existing recorder.
+If the system reports `Cannot mount AppImage` or denies a FUSE mount, extract the package in a new directory and run the executable directly. These commands work without administrator access.
+
+~~~sh
+mkdir -m 700 asyncvideo-0.1.0 &&
+  (cd asyncvideo-0.1.0 && ../Asyncvideo-0.1.0.AppImage --appimage-extract >/dev/null) &&
+  ./asyncvideo-0.1.0/squashfs-root/asyncvideo
+~~~
+
+Keep the extracted directory together. On subsequent launches run `./asyncvideo-0.1.0/squashfs-root/asyncvideo`. Extract each new build into a fresh directory.
+
+For app menu and Wayland integration, use an AppImage integration tool that installs the bundled *online.asyncvideo.recorder.desktop* entry. For a shortcut that works even after quitting, assign a key in your desktop's keyboard settings to the full path of the AppImage or the extracted executable. Clear the app's own shortcut if you use the same combination. Launching again shows the existing recorder.
 
 ## Shortcuts and system tray
 
