@@ -2,6 +2,8 @@
 
 [railway.ts](railway.ts) describes two services using a single published image, a PostgreSQL database and a private [Railway bucket](https://docs.railway.com/storage-buckets). The API serves Next.js and NestJS on port 3080. Only the API needs a public domain. The worker starts separately and can scale horizontally. The graph uses the bucket's S3 variables for both processes.
 
+Run **pnpm check** to validate the SDK graph locally, including the bucket references, database and worker command. The check does not provision infrastructure. The [bucket outputs](https://docs.railway.com/storage-buckets) are referenced by resource so credentials stay out of the source tree.
+
 ## Set up a deployment
 
 1. Publish or select a readable image built from this repository. Use a fixed tag. In a new Railway project, set shared variables `ADMIN_EMAIL` and `ADMIN_PASSWORD` with a unique, long password. Keep them out of source control.

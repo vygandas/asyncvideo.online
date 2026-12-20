@@ -4,7 +4,7 @@ import { usePlayback } from './playback.hook'
 import { brandSchema, type Brand } from '@asyncvideo/contracts/brand.model'
 import { playbackSchema, type Playback } from '@asyncvideo/contracts/playback.model'
 import { Logo } from '@asyncvideo/ui/logo.atom'
-import { SourceLink } from '@asyncvideo/ui/source-link.atom'
+import { SourceLink } from '@asyncvideo/ui/source-link.container'
 import { LockKeyhole, VideoOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 

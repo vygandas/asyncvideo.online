@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+version=$(node -p "require('./apps/desktop/package.json').version")
+image="$PWD/apps/desktop/dist/Asyncvideo-$version.AppImage"
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+(cd "$folder" && "$image" --appimage-extract >/dev/null)
+bundle="$folder/squashfs-root"
+entry="$bundle/online.asyncvideo.recorder.desktop"
+desktop-file-validate "$entry"
+grep -Fx 'Exec=AppRun %U' "$entry"
+cmp LICENSE "$bundle/resources/LICENSE.asyncvideo.txt"
+export LINUX_RECORDER="$bundle/AppRun"
+pnpm test:launcher
+pnpm test:native

@@ -59,7 +59,10 @@
         "from": "../../LICENSE",
         "to": "LICENSE.asyncvideo.txt"
       }
-    ]
+    ],
+    "appImage": {
+      "executableArgs": []
+    }
   },
   "desktopName": "online.asyncvideo.recorder.desktop"
 }

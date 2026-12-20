@@ -24,7 +24,7 @@
     ".": "./src/dashboard.container.tsx",
     "./styles.css": "./src/styles.css",
     "./logo.atom": "./src/logo.atom.tsx",
-    "./source-link.atom": "./src/source-link.atom.tsx"
+    "./source-link.container": "./src/source-link.container.tsx"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006 --no-open",

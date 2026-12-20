@@ -1,9 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-
-import { SourceLink } from './source-link.atom'
-const meta = { component: SourceLink, title: 'atom/SourceLink' } satisfies Meta<typeof SourceLink>
+import { SourceLabel } from './source-link.atom'
+const meta = { component: SourceLabel, title: 'atom/SourceLabel' } satisfies Meta<typeof SourceLabel>
 export default meta
 type Story = StoryObj<typeof meta>
-export const Visible: Story = {
-  args: { brand: { name: 'Northwind', logo: '', source: 'https://example.org/source' } },
-}
+export const Default: Story = {}

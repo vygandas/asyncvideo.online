@@ -1,3 +1,4 @@
+import { filterVideos } from './filter-videos.util'
 import { type Connection } from '@asyncvideo/api-client/connection.interface'
 import { desktop } from '@asyncvideo/api-client/desktop'
 import { api, copy, message, watchPath } from '@asyncvideo/api-client'
@@ -5,30 +6,21 @@ import { api, copy, message, watchPath } from '@asyncvideo/api-client'
 import type { Brand } from '@asyncvideo/contracts/brand.model'
 import type { User } from '@asyncvideo/contracts/user.model'
 import type { Video } from '@asyncvideo/contracts/video.model'
-import {
-  Video as Camera,
-  Check,
-  ExternalLink,
-  Film,
-  LogOut,
-  MonitorPlay,
-  Plus,
-  Upload,
-} from 'lucide-react'
+import { Video as Camera, Check, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Analytics } from './analytics.container'
 import { Branding } from './branding.container'
 import { Empty } from './empty.molecule'
-import { Logo } from './logo.atom'
 import { Modal } from './modal.molecule'
 import { Sidebar } from './sidebar.container'
 import { Filters } from './filters.organism'
 import { PendingUpload } from './pending-upload.molecule'
-import { RecorderPreferences } from './preferences.container'
+import { DesktopHeader } from './desktop-header.container'
 import { dashboardApi } from './state/dashboard.api'
 import { VideoCard } from './video-card.organism'
 import { VideoSettings } from './video-settings.container'
 
+import { UploadVideo } from './upload.container'
 import { Admin } from './admin.container'
 import { download, useOutbox } from './outbox.hook'
 import { Recorder } from './recorder.container'
@@ -62,6 +54,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
     setToast(text)
     timer.current = window.setTimeout(() => setToast(''), 4500)
   }
+  useEffect(() => () => clearTimeout(timer.current), [])
   const refresh = async () => {
     await refetch()
   }
@@ -73,13 +66,12 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
     setUpload(false)
     setPage('My videos')
   }
-  const resultList = videoList.filter(
-    (v) =>
-      !outbox.pendingList.some((j) => j.id === v.id) &&
-      v.title.toLowerCase().includes(search.toLowerCase()),
+  const resultList = filterVideos(
+    videoList,
+    outbox.pendingList.map((job) => job.id),
+    search,
+    sort,
   )
-  if (sort === 'Oldest') resultList.reverse()
-  if (sort === 'Most played') resultList.sort((a, b) => b.views - a.views)
   useEffect(
     () =>
       desktop?.onShortcut((command) => {
@@ -89,7 +81,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   )
   const open = (video: Video) => {
     if (video.status !== 'ready') return
-    if (desktop) void desktop.open(watchPath(video))
+    if (desktop) void desktop.open(watchPath(video)).catch((error) => notify(message(error)))
     if (!desktop) window.open(watchPath(video), '_blank', 'noopener')
   }
   const actions = (
@@ -107,28 +99,15 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   return (
     <div className={desktop ? 'desktop' : 'workspace'}>
       {desktop ? (
-        <header className="row spread">
-          <Logo />
-          <div className="row">
-            <RecorderPreferences isBusy={isBusy} />
-            <button
-              aria-label="Open workspace"
-              title={connection.server}
-              className="open-workspace-button icon"
-              onClick={() => desktop?.open('/')}
-            >
-              <ExternalLink />
-            </button>
-            <button
-              className="recorder-disconnect-button icon"
-              aria-label="Disconnect"
-              disabled={isBusy}
-              onClick={logout}
-            >
-              <LogOut />
-            </button>
-          </div>
-        </header>
+        <DesktopHeader
+          email={user.email}
+          connection={connection}
+          isBusy={isBusy}
+          isRecorderOpen={isRecorderOpen}
+          onLogout={logout}
+          onChange={setRecord}
+          notify={notify}
+        />
       ) : (
         <Sidebar
           brand={brand}
@@ -145,30 +124,6 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
         {error && <p role="alert">Could not refresh the video library.</p>}
         {desktop ? (
           <>
-            <small className="server">
-              {user.email} · {connection.server}
-            </small>
-            {!connection.isPersistent && (
-              <small>Keyring unavailable. The key is kept for this session only.</small>
-            )}
-            <div className="switch">
-              <button
-                disabled={isBusy}
-                className={'recorder-tab-button ' + (isRecorderOpen ? 'selected' : '')}
-                onClick={() => setRecord(true)}
-              >
-                <MonitorPlay />
-                Recorder
-              </button>
-              <button
-                disabled={isBusy}
-                className={'library-tab-button ' + (!isRecorderOpen ? 'selected' : '')}
-                onClick={() => setRecord(false)}
-              >
-                <Film />
-                My videos
-              </button>
-            </div>
             {isRecorderOpen && (
               <Recorder
                 isWhisperAvailable={connection.isWhisperAvailable}
@@ -259,27 +214,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
           <Recorder isWhisperAvailable={false} onBusy={setBusy} save={save} />
         </Modal>
       )}
-      {isUploadOpen && (
-        <Modal title="Upload video" close={() => setUpload(false)}>
-          <label className="drop">
-            <Plus />
-            Choose a video<small>MP4, MOV or WebM · unlisted link</small>
-            <input
-              className="upload-file-input"
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f)
-                  void save(f, f.name.replace(/\.[^.]+$/, '').slice(0, 150) || 'Video').catch((err) => {
-                    setUpload(false)
-                    notify(message(err))
-                  })
-              }}
-            />
-          </label>
-        </Modal>
-      )}
+      {isUploadOpen && <UploadVideo save={save} close={() => setUpload(false)} notify={notify} />}
       {toast && (
         <div role="status" className="toast">
           <Check />

@@ -1,11 +1,7 @@
-import type { Brand } from '@asyncvideo/contracts/brand.model'
-interface SourceLinkProps {
-  brand?: Brand
-}
-export const SourceLink = ({ brand }: SourceLinkProps) => {
-  return brand?.source ? (
-    <a className="source" href={brand.source} target="_blank" rel="noreferrer">
-      Source code
-    </a>
-  ) : null
-}
+import { CodeXml } from 'lucide-react'
+export const SourceLabel = () => (
+  <span className="source-label">
+    <CodeXml aria-hidden />
+    Source code
+  </span>
+)

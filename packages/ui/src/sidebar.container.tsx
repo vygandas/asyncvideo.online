@@ -2,7 +2,7 @@ import type { Brand } from '@asyncvideo/contracts/brand.model'
 import type { User } from '@asyncvideo/contracts/user.model'
 import { BarChart3, Clapperboard, KeyRound, LogOut, Palette, Users } from 'lucide-react'
 import { Logo } from './logo.atom'
-import { SourceLink } from './source-link.atom'
+import { SourceLink } from './source-link.container'
 interface SidebarProps {
   page: string
   brand: Brand

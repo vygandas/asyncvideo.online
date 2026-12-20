@@ -4,14 +4,8 @@
     ".": {
       "entry": ["scripts/*.mjs", "tests/*.test.ts", "tests/*.integration.ts", "tests/linux-shortcut.ts"]
     },
-    ".railway": {
-      "entry": ["railway.ts"]
-    },
-    "apps/desktop": {
-      "entry": ["src/preload.cjs", "src/main.tsx"]
-    },
-    "packages/ui": {
-      "entry": [".storybook/*.ts", "src/**/*.stories.tsx"]
-    }
+    ".railway": { "entry": ["railway.ts", "*.test.ts"] },
+    "apps/desktop": { "entry": ["src/preload.cjs", "src/main.tsx"] },
+    "packages/ui": { "entry": [".storybook/*.ts", "src/**/*.stories.tsx"] }
   }
 }

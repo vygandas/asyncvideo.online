@@ -26,15 +26,14 @@ jobs:
       - run: pnpm dist:desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: Check packaged Linux shortcuts
+      - name: Test Linux capture, system shortcuts and AppImage
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth xdotool ffmpeg
+          sudo apt-get install -y xvfb xauth xdotool ffmpeg desktop-file-utils
           pnpm setup:local && pnpm db:up
-          pnpm test:launcher
           pnpm test:desktop
-          pnpm test:native
+          pnpm test:appimage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: Asyncvideo-${{ matrix.os }}

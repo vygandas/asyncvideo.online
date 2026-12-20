@@ -41,7 +41,7 @@ In **Users**, create accounts for other members. In **API keys**, choose the acc
 | Windows | NSIS installer |
 | macOS | DMG |
 
-Each [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) builds development packages on native GitHub Actions runners. Sign in to GitHub, open a successful run and download the artifact for your operating system. Development builds are unsigned. Tagged releases also publish the server image.
+Each [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) builds development packages on native GitHub Actions runners. Sign in to GitHub, open a successful run and download the artifact for your operating system. Development builds are unsigned. The server artifact for Linux x64 contains the tested Docker image. See [offline installation](docs/hosting.md#prebuilt-server-image). Tagged releases also publish the server image.
 
 While the recorder is running, press **Ctrl + Shift + Space** to bring it forward. Use **Command + Shift + Space** on macOS. Open **Preferences** to assign another combination or change what happens when you close the window. See [desktop setup](docs/desktop.md) for running from source, OS permissions, local captions and release checks.
 

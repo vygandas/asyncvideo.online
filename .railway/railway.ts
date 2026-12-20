@@ -1,4 +1,4 @@
-import { bucket, defineRailway, image, postgres, project, service } from 'railway/iac'
+import { bucket, defineRailway, image, postgres, project, ref, service } from 'railway/iac'
 
 export default defineRailway(({ shared }) => {
   const imageName = process.env.ASYNCVIDEO_IMAGE
@@ -9,11 +9,11 @@ export default defineRailway(({ shared }) => {
   const media = bucket('media', { region: 'iad' })
   const env = {
     DATABASE_URL: db.env.DATABASE_URL,
-    S3_BUCKET: '${{media.BUCKET}}',
-    S3_ENDPOINT: '${{media.ENDPOINT}}',
-    AWS_REGION: '${{media.REGION}}',
-    AWS_ACCESS_KEY_ID: '${{media.ACCESS_KEY_ID}}',
-    AWS_SECRET_ACCESS_KEY: '${{media.SECRET_ACCESS_KEY}}',
+    S3_BUCKET: ref(media, 'BUCKET'),
+    S3_ENDPOINT: ref(media, 'ENDPOINT'),
+    AWS_REGION: ref(media, 'REGION'),
+    AWS_ACCESS_KEY_ID: ref(media, 'ACCESS_KEY_ID'),
+    AWS_SECRET_ACCESS_KEY: ref(media, 'SECRET_ACCESS_KEY'),
   }
   const api = service('api', {
     source,

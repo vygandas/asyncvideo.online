@@ -4,6 +4,7 @@
 .git
 .data
 test-results
+asyncvideo-server.tar.gz
 apps/desktop/renderer
 *.log
 

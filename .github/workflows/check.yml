@@ -32,6 +32,19 @@ jobs:
       - run: pnpm verify
       - name: Build server and test HLS in Compose
         run: |
-          docker compose build api
+          docker compose build --build-arg "SOURCE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" api
           docker compose up -d --no-build --wait --wait-timeout 120
           pnpm test:compose
+
+      - name: Export verified server for offline installs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: docker image save asyncvideo:local | gzip -1 > asyncvideo-server.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: Asyncvideo-server-linux-amd64
+          path: asyncvideo-server.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

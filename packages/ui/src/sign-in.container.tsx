@@ -7,7 +7,7 @@ import { useState, type FormEvent } from 'react'
 import { Landscape } from './landscape.atom'
 import { RecorderPreferences } from './preferences.container'
 import { Logo } from './logo.atom'
-import { SourceLink } from './source-link.atom'
+import { SourceLink } from './source-link.container'
 
 interface SignInProps {
   brand?: Brand

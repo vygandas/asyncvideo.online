@@ -47,14 +47,14 @@ The first command configures this clone to run the versioned pre-push hook. If y
 
 The conventions script uses the TypeScript compiler to check source structure, identifier naming, inline types, Storybook placement, semantic CSS tags and subscribed RTK Query reads. It also checks SQL files for foreign keys. Review responsibility boundaries, accessibility and duplication by hand. Make a change to an existing test only when the intended behavior changes.
 
-For the full Linux run, start the dedicated local test database with **pnpm db:up**, install FFmpeg, Docker, xvfb, xauth and xdotool, then run
+For the full Linux run, start the dedicated local test database with **pnpm db:up**, install FFmpeg, Docker, xvfb, xauth, xdotool and desktop-file-utils, then run
 
 ~~~sh
 pnpm exec playwright install chromium --only-shell
 pnpm verify:linux
 ~~~
 
-The integration suites create temporary PostgreSQL schemas and two independent workers. Run suites sequentially because they share a local API port. The S3 suite starts a temporary SeaweedFS container. The browser test checks reconnect, playback and cross-tab updates. The native Linux test records an isolated Xvfb screen, hides the window, uses system shortcuts and checks the resulting HLS link. It leaves the host display alone. Check real microphones, platform permissions and Wayland with the [native checklist](docs/desktop.md).
+The integration suites create temporary PostgreSQL schemas and two independent workers. Run suites sequentially because they share a local API port. The S3 suite starts a temporary SeaweedFS container. The browser test checks reconnect, playback and cross-tab updates. The AppImage check validates the bundled desktop entry and license, then runs the extracted application. The native Linux test records an isolated Xvfb screen, hides the window, uses system shortcuts and checks the resulting HLS link. It leaves the host display alone. Check real microphones, platform permissions and Wayland with the [native checklist](docs/desktop.md).
 
 Inspect the screenshots in *test-results/* and click through the affected screens before merging. Run **pnpm storybook** for component development.
 

@@ -8,7 +8,7 @@ export const desktopCheck = async (origin: string, key: string, folder: string) 
     executablePath: resolve('apps/desktop/dist/linux-unpacked/asyncvideo'),
     args: [
       '--user-data-dir=' + folder + '/profile',
-      '--ozone-platform=headless',
+      '--ozone-platform=x11',
       '--disable-gpu',
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',

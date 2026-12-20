@@ -1,9 +1,10 @@
 import { api, copy, message } from '@asyncvideo/api-client'
 import { issuedKeySchema } from '@asyncvideo/contracts/response.schema'
-import { date } from '@asyncvideo/api-client/format'
+import { DeviceList } from './device-list.organism'
+import { UserList } from './user-list.organism'
 import type { Device } from '@asyncvideo/contracts/device.model'
 import type { User } from '@asyncvideo/contracts/user.model'
-import { Ban, Check, Copy, KeyRound, Plus, Trash2 } from 'lucide-react'
+import { Copy, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Modal } from './modal.molecule'
 import { dashboardApi } from './state/dashboard.api'
@@ -83,55 +84,11 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
           {isKeyPage ? 'Create API key' : 'Add user'}
         </button>
       </div>
-      <div className="panel">
-        {isKeyPage ? (
-          deviceList.length ? (
-            deviceList.map((device) => (
-              <div className="line" key={device.id}>
-                <KeyRound />
-                <div className="grow">
-                  <strong>{device.name}</strong>
-                  <small>
-                    {device.email} · {date(device.created)}
-                  </small>
-                </div>
-                <button className="key-revoke-button" onClick={() => revoke(device)}>
-                  <Trash2 />
-                  Revoke
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className="blank">
-              <KeyRound />
-              <h3>No device keys yet</h3>
-            </div>
-          )
-        ) : (
-          userList.map((member) => (
-            <div key={member.id} className="line">
-              <span className="avatar">{member.email[0]}</span>
-              <div className="grow">
-                <strong>{member.email}</strong>
-                <small>{member.admin ? 'Administrator' : member.disabled ? 'Disabled' : 'Member'}</small>
-              </div>
-              {!member.admin && (
-                <button className="user-status-button" onClick={() => toggle(member)}>
-                  {member.disabled ? (
-                    <>
-                      <Check /> Enable
-                    </>
-                  ) : (
-                    <>
-                      <Ban /> Disable
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-          ))
-        )}
-      </div>
+      {isKeyPage ? (
+        <DeviceList deviceList={deviceList} onRevoke={revoke} />
+      ) : (
+        <UserList userList={userList} onToggle={toggle} />
+      )}
       {isOpen && (
         <Modal title={isKeyPage ? 'Create API key' : 'Add user'} close={close}>
           {secret ? (

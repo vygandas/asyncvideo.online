@@ -1,5 +1,18 @@
 # Hosting Asyncvideo
 
+## Prebuilt server image
+
+From a successful main branch build, download and extract **Asyncvideo-server-linux-amd64**. Artifacts expire after seven days. Check out the matching source commit for its Compose file and setup script. On a new installation run
+
+~~~sh
+docker load -i asyncvideo-server.tar.gz
+node scripts/setup-local.mjs
+docker compose pull postgres
+docker compose up -d --no-build --wait
+~~~
+
+For an offline host, first transfer PostgreSQL 17 Alpine as a Docker image too and skip the pull. The server archive provides the *asyncvideo:local* image for both API and worker. Keep the existing environment file and volumes when upgrading. Back up the database and storage first.
+
 ## First start
 
 For a private evaluation, follow the [Compose quick start](../README.md). Compose binds the API and PostgreSQL ports to loopback. The server image runs as the Node user, starts the API by default, and contains FFmpeg for the worker. Compose uses the same image for both processes. You can use a published image by setting `ASYNCVIDEO_IMAGE` in `.env`, running `docker compose pull`, then `docker compose up -d --no-build`.

@@ -13,5 +13,5 @@
     "esModuleInterop": true,
     "types": ["node"]
   },
-  "include": ["apps/*/src", "packages/*/src", ".railway/railway.ts", "tests"]
+  "include": ["apps/*/src", "packages/*/src", ".railway/*.ts", "tests"]
 }
