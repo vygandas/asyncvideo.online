@@ -80,7 +80,7 @@ const start = async () => {
       () => done(null),
     )
   })
-  const preferences = setupPreferences(handle, show, send, capture.update)
+  const preferences = setupPreferences(handle, show, send, capture)
   window.on('hide', () => {
     if (!capture.isConcealed()) send('hide')
   })

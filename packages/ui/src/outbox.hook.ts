@@ -1,3 +1,5 @@
+import type { CaptureReport } from './capture-report.interface'
+import { durationWarning } from './duration-warning.util'
 import { desktop } from '@asyncvideo/api-client/desktop'
 import { api, ApiError, copy, message, watchPath } from '@asyncvideo/api-client'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
@@ -42,12 +44,12 @@ export const useOutbox = (
   const update = (id: string, label: string) => setProgress((current) => ({ ...current, [id]: label }))
 
   const remove = async (id: string) => {
-    setPending((itemList) => itemList.filter((item) => item.id !== id))
     await (await local).delete('outbox', id)
+    setPending((itemList) => itemList.filter((item) => item.id !== id))
   }
   const upload = async (job: Pending) => {
     const { id } = job
-    if (running.current.has(id) || !mounted.current) return
+    if (job.warning || running.current.has(id) || !mounted.current) return
     running.current.add(id)
     const path = '/videos/' + id
     update(id, 'Connecting…')
@@ -73,6 +75,18 @@ export const useOutbox = (
         await new Promise((resolve) => setTimeout(resolve, 2000))
       }
       if (!mounted.current) return
+      const warning = durationWarning(job.expectedSeconds, video.duration)
+      if (warning) {
+        const held = { ...job, warning }
+        setPending((itemList) => itemList.map((item) => (item.id === id ? held : item)))
+        try {
+          await (await local).put('outbox', held)
+        } catch {
+          notify('Could not save the duration warning. Download your local files now.')
+        }
+        refresh()
+        return
+      }
       if (job.isTranscribing) {
         notify('Creating captions on this device…')
         speech = speech
@@ -130,16 +144,27 @@ export const useOutbox = (
     title: string,
     isTranscribing = false,
     originalList: RecordedSource[] = [],
+    report?: CaptureReport,
   ) => {
-    if (!blob.size) throw Error('The recording is empty')
-    const job = { id: crypto.randomUUID(), title, blob, scope, isTranscribing, originalList }
+    if (!blob.size && !originalList.length) throw Error('The recording is empty. Nothing was uploaded.')
+    const job: Pending = {
+      id: crypto.randomUUID(),
+      title,
+      blob,
+      scope,
+      isTranscribing,
+      originalList,
+      expectedSeconds: report?.expectedSeconds,
+      warning:
+        report?.warning && report.warning + ' Nothing uploaded. Save the available files locally.',
+    }
     try {
       await (await local).put('outbox', job)
       void navigator.storage
         .persist?.()
         .catch(() => notify('The upload is saved locally, but this profile may clear temporary data.'))
     } catch {
-      download(job)
+      if (blob.size) download(job)
       originalList.forEach((source) => download(job, source))
       throw Error('Local storage is full. A backup download was requested.')
     }

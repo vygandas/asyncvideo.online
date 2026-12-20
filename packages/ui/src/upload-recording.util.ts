@@ -1,9 +1,10 @@
 import { ApiError, beginUpload, sendPart } from '@asyncvideo/api-client'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { sourceFormat, type SourceKind } from '@asyncvideo/contracts/original.model'
+import type { CaptureReport } from './capture-report.interface'
 import type { RecordedSource } from './recorded-source.interface'
 
-export interface Pending {
+export interface Pending extends Partial<CaptureReport> {
   id: string
   title: string
   blob: Blob

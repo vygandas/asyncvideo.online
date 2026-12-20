@@ -24,3 +24,7 @@ export const Paused: Story = {
     stop: fn(),
   },
 }
+
+export const Reopened: Story = {
+  args: { ...Paused.args, seconds: 19, isAutoPaused: true },
+}

@@ -1,3 +1,5 @@
+import type { CaptureReport } from './capture-report.interface'
+import { recordingClock } from './recording-clock.util'
 import { sourceKind, type SourceKind } from '@asyncvideo/contracts/original.model'
 import type { RecordedSource } from './recorded-source.interface'
 
@@ -6,7 +8,7 @@ interface SessionOptions {
   combined: MediaStream
   originals: SourceTracks
   bitrate: number
-  finish: (video: Blob, originalList: RecordedSource[], isIncomplete: boolean) => Promise<void>
+  finish: (video: Blob, originalList: RecordedSource[], report: CaptureReport) => Promise<void>
 }
 
 const encoder = (stream: MediaStream, bitrate: number) => {
@@ -52,15 +54,25 @@ export const recordSession = ({ combined, originals, bitrate, finish }: SessionO
     ...encoder(new MediaStream([track]), bitrate),
   }))
   const recorderList = [main.recorder, ...fileList.map((file) => file.recorder)]
-  let isIncomplete = false
-  const stop = () => {
+
+  const clock = recordingClock()
+  let warning: string | undefined
+  let isStopping = false
+  const flag = (reason: string) => {
+    warning ??= reason
+  }
+  const stop = (reason?: string) => {
+    if (isStopping) return
+    isStopping = true
+    if (reason) flag(reason)
+    clock.pause()
     for (const recorder of recorderList) if (recorder.state !== 'inactive') recorder.stop()
   }
   try {
     for (const recorder of recorderList) {
       recorder.onerror = () => {
-        isIncomplete = true
-        stop()
+        flag('An encoder failed. Some footage may be missing.')
+        if (recorder === main.recorder) stop()
       }
       recorder.start(1000)
     }
@@ -68,29 +80,35 @@ export const recordSession = ({ combined, originals, bitrate, finish }: SessionO
     stop()
     throw reason
   }
+  for (const file of fileList) {
+    file.recorder.onstop = () => {
+      if (!isStopping) flag('The ' + file.kind + ' recording ended early.')
+    }
+  }
   main.recorder.onstop = async () => {
-    stop()
+    stop('The video encoder stopped unexpectedly.')
     const originalList = await Promise.all(
       fileList.map(async (file) => ({ kind: file.kind, blob: await file.done })),
     )
     const savedList = originalList.filter((item) => item.blob.size > 0)
-    const isScreenSaved = savedList.some((item) => item.kind === 'screen')
-    await finish(
-      await main.done,
-      isScreenSaved ? savedList : [],
-      isIncomplete || savedList.length !== fileList.length,
-    )
+    const blob = await main.done
+    if (savedList.length !== fileList.length || !blob.size) flag('An encoder produced an empty file.')
+    await finish(blob, savedList, { expectedSeconds: clock.seconds(), warning })
   }
   return {
     get state() {
       return main.recorder.state
     },
+    seconds: clock.seconds,
     pause: () => {
       for (const recorder of recorderList) if (recorder.state === 'recording') recorder.pause()
+      clock.pause()
     },
     resume: () => {
       for (const recorder of recorderList) if (recorder.state === 'paused') recorder.resume()
+      clock.resume()
     },
     stop,
+    flag,
   }
 }

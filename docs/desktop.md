@@ -51,7 +51,7 @@ Screen and microphone access are granted by the operating system. On macOS, chec
 
 The desktop picker leaves out the recorder window. When you select an entire screen, the app hides before capture begins. This also applies to portal selections on Wayland, where the system may manage the picker. Use the tray or the pause and stop shortcuts while the recorder is hidden. You can also launch Asyncvideo again to bring it back.
 
-Opening the hidden recorder pauses all inputs before the controls appear. Adjust the camera circle there, then choose **Resume** to hide the window and continue. Stopping brings back the library. You can keep using the live controls while capturing a separate application window.
+While recording a full screen, clicking the tray icon alone leaves the recording running. Open the tray menu and choose **Pause and show recorder** to adjust the camera. Reopening from the launcher or using the show shortcut also pauses all inputs before the window appears. The timer shows captured time and excludes pauses. Choose **Resume** to hide the window and continue. If you stop while paused, confirm the captured length or cancel and resume. Stopping brings back the library. You can keep using the live controls while capturing a separate application window.
 
 In a browser, choose another tab or window. The recorder [requests that the current tab be excluded](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia) on supporting browsers. When the browser identifies a full monitor, a three-second countdown gives you time to switch away or minimize the recorder. Everything visible on that monitor can appear in both the shared video and the separate screen file, including the recorder if you bring it back. Use the browser's stop-sharing control to finish without returning to the recorder.
 
@@ -79,6 +79,12 @@ Leave **Keep separate sources** off to upload one combined recording. Turn it on
 All active tracks start, pause, resume and stop together. They use independent encoders, so check alignment in your editor. The original files preserve what the recorder encoded without server transcoding. Video is compressed at the selected quality. Audio uses PCM in WebM when the device supports it and otherwise uses an available browser audio codec. If your editor needs WAV, run `ffmpeg -i microphone.webm microphone.wav` with your downloaded file name.
 
 Separate files use extra processing power, local storage, bandwidth and server quota. **Stop & share** queues all files locally before upload. If an upload pauses, use the backup buttons to save a copy or reconnect with the same account to resume. After upload, open **My videos → Manage video → Original files**. Only the owner can download through the app, including from devices with that account's API keys. Deleting the video deletes its sources too. Recordings made with the setting off cannot recover hidden screen pixels or the full camera frame.
+
+## Incomplete recordings
+
+If an encoder stops unexpectedly or a device disconnects, the recorder keeps the available files on this device for recovery. In **My videos**, use the download button for the combined file and **Save screen**, **Save camera**, or the audio buttons for each available input. Check those files before discarding the local copy. You can upload a saved video through the web dashboard.
+
+For new recordings, if the processed video is more than two seconds shorter than the active timer, the app shows both lengths and keeps the local files. It does not automatically copy a link. The server video remains in the library for review. These safeguards cannot recover time spent paused or missing frames that were never captured.
 
 ## Optional local captions
 

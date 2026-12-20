@@ -1,16 +1,21 @@
 const { Tray, Menu, nativeImage, app } = require('electron')
 const { join } = require('node:path')
-const { trayMenu } = require('./tray-menu.cjs')
+const { trayMenu, trayClick } = require('./tray-menu.cjs')
 const createTray = (show, send) => {
   const icon = nativeImage
     .createFromPath(join(__dirname, '../build/icon.png'))
     .resize({ width: 20, height: 20 })
   if (icon.isEmpty()) throw Error('Missing tray icon')
   const tray = new Tray(icon)
-  tray.on('click', show)
+  let isRecordingScreen = false
+  const openMenu = () => {
+    if (process.platform === 'win32') tray.popUpContextMenu()
+  }
+  tray.on('click', () => trayClick(isRecordingScreen, show, openMenu))
   const actions = { show, send, quit: () => app.quit() }
-  const refresh = (state, shortcut) => {
-    const { title, itemList } = trayMenu(state, shortcut, actions)
+  const refresh = (state, shortcut, isConcealed) => {
+    isRecordingScreen = state === 'recording' && isConcealed
+    const { title, itemList } = trayMenu(state, shortcut, actions, isRecordingScreen)
     tray.setToolTip(title)
     tray.setContextMenu(Menu.buildFromTemplate(itemList))
   }

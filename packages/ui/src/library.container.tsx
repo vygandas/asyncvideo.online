@@ -23,6 +23,7 @@ import { VideoSettings } from './video-settings.container'
 import { UploadVideo } from './upload.container'
 import { Admin } from './admin.container'
 import { download, useOutbox } from './outbox.hook'
+import type { CaptureReport } from './capture-report.interface'
 import type { RecordedSource } from './recorded-source.interface'
 import { Recorder } from './recorder.container'
 
@@ -67,15 +68,16 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
     title: string,
     isTranscribing = false,
     originalList: RecordedSource[] = [],
+    report?: CaptureReport,
   ) => {
-    await outbox.enqueue(blob, title, isTranscribing, originalList)
+    await outbox.enqueue(blob, title, isTranscribing, originalList, report)
     setRecord(false)
     setUpload(false)
     setPage('My videos')
   }
   const resultList = filterVideos(
     videoList,
-    outbox.pendingList.map((job) => job.id),
+    outbox.pendingList.filter((job) => !job.warning).map((job) => job.id),
     search,
     sort,
   )
@@ -159,17 +161,20 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
             />
             {outbox.pendingList.map((job) => {
               const progress = outbox.progress[job.id] || 'Starting…'
-              const isPaused = !/^(Starting|Uploading|Connecting|Processing)/.test(progress)
+              const isPaused =
+                !!job.warning || !/^(Starting|Uploading|Connecting|Processing)/.test(progress)
               return (
                 <div key={job.id} className="pending-recording">
                   <PendingUpload
                     title={job.title}
                     progress={progress}
+                    warning={job.warning}
+                    isDownloadable={job.blob.size > 0}
                     isPaused={isPaused}
                     onDownload={() => download(job)}
                     onRetry={() => void outbox.retry(job)}
                     onDiscard={() => {
-                      if (confirm('Remove this local copy and stop retrying?'))
+                      if (confirm('Discard this local recording and all its local source files?'))
                         void outbox.remove(job.id).catch((error) => notify(message(error)))
                     }}
                   />

@@ -7,7 +7,7 @@ interface TrayItem {
   click?: () => void
 }
 
-const { trayMenu } = createRequire(import.meta.url)('../apps/desktop/src/tray-menu.cjs')
+const { trayMenu, trayClick } = createRequire(import.meta.url)('../apps/desktop/src/tray-menu.cjs')
 
 test('tray shows available commands and sends the correct recording actions', () => {
   const commandList: string[] = []
@@ -20,6 +20,13 @@ test('tray shows available commands and sends the correct recording actions', ()
     const itemList: TrayItem[] = trayMenu(state, '', actions).itemList
     return new Map(itemList.filter((item) => item.click).map((item) => [item.label, item.click]))
   }
+  const screenList: TrayItem[] = trayMenu('recording', '', actions, true).itemList
+  const openMenu = () => commandList.push('menu')
+  trayClick(true, actions.show, openMenu)
+  assert.deepEqual(commandList, ['menu'])
+  screenList.find((item) => item.label === 'Pause and show recorder')?.click?.()
+  trayClick(false, actions.show, openMenu)
+  assert.deepEqual(commandList.splice(0), ['menu', 'show', 'show'])
   const idle = commandMenu('idle')
   const recording = commandMenu('recording')
   const paused = commandMenu('paused')

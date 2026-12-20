@@ -15,7 +15,7 @@ const load = (file) => {
   }
 }
 
-const setupPreferences = (handle, show, send, onChange) => {
+const setupPreferences = (handle, show, send, capture) => {
   const file = join(app.getPath('userData'), 'preferences.json')
   const launcher = createLauncher(globalShortcut, show)
   let { shortcut, isTrayEnabled } = load(file)
@@ -33,7 +33,7 @@ const setupPreferences = (handle, show, send, onChange) => {
       tray.destroy()
       tray = undefined
     }
-    tray?.refresh(state, launcher.isActive() ? shortcut : '')
+    tray?.refresh(state, launcher.isActive() ? shortcut : '', capture.isConcealed())
   }
   const read = () => ({
     shortcut,
@@ -81,7 +81,7 @@ const setupPreferences = (handle, show, send, onChange) => {
     }
     state = next
     refresh()
-    await onChange(state)
+    await capture.update(state)
     return unavailableList
   })
   app.on('will-quit', () => {

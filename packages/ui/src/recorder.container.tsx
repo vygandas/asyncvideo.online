@@ -47,6 +47,7 @@ export const Recorder = (props: RecorderProps) => {
     error,
     meter,
     isActive,
+    isAutoPaused,
     stopTest,
     checkMic,
     pause,
@@ -65,8 +66,8 @@ export const Recorder = (props: RecorderProps) => {
       <>
         <h2>Choose what to share</h2>
         <p className="capture-hint">
-          For a full screen, the recorder hides. Reopen it to pause or press Ctrl / ⌘ + Shift + S to
-          stop.
+          Reopening the recorder pauses full-screen recording. Use the tray menu or Ctrl / ⌘ + Shift + S
+          to stop.
         </p>
         <div className="sources">
           {sourceList.map((source) => (
@@ -91,7 +92,7 @@ export const Recorder = (props: RecorderProps) => {
   const preview = camera.stream && (
     <CameraPlacement
       webcam={camera.stream}
-      screen={display}
+      screen={desktop && state === 'paused' ? undefined : display}
       ratio={display ? ratio : 16 / 9}
       layout={camera.layout}
       onChange={camera.update}
@@ -100,7 +101,6 @@ export const Recorder = (props: RecorderProps) => {
   if (isActive)
     return (
       <div className="active-recorder">
-        {preview}
         {(isDesktopAudio || isSavingSources) && (
           <small className="recording-mode-summary">
             {[isDesktopAudio && 'Desktop audio on', isSavingSources && 'Saving separate sources']
@@ -111,6 +111,7 @@ export const Recorder = (props: RecorderProps) => {
         {camera.error && <p role="alert">{camera.error}</p>}
         <Controls
           state={state}
+          isAutoPaused={isAutoPaused}
           label={label}
           seconds={seconds}
           isDesktop={!!desktop}
@@ -118,6 +119,7 @@ export const Recorder = (props: RecorderProps) => {
           pause={pause}
           stop={stop}
         />
+        {preview}
       </div>
     )
   return (

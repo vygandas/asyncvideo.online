@@ -1,3 +1,5 @@
+import { time } from '@asyncvideo/api-client/format'
+import type { CaptureReport } from './capture-report.interface'
 import { recordSession } from './record-session.util'
 import { mixAudio } from './mix-audio.util'
 import type { RecordedSource } from './recorded-source.interface'
@@ -24,6 +26,7 @@ export interface RecorderProps {
     title: string,
     isTranscribing: boolean,
     originalList: RecordedSource[],
+    report: CaptureReport,
   ) => Promise<void>
   onBusy: (isActive: boolean) => void
 }
@@ -52,6 +55,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
   const [unavailableList, setUnavailable] = useState<string[]>([])
   const [label, setLabel] = useState('')
   const [countdown, setCountdown] = useState(0)
+  const [isAutoPaused, setAutoPaused] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
   const recorder = useRef<ReturnType<typeof recordSession> | null>(null)
@@ -109,11 +113,15 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
       .then(setUnavailable)
       .catch(() => setUnavailable(['pause', 'stop']))
   }
-  const pauseCurrent = () => {
+  const pauseCurrent = (isAutomatic = false) => {
     const current = recorder.current
     if (!current || current.state === 'inactive') return
     resuming.current = false
-    if (current.state === 'recording') current.pause()
+    if (current.state === 'recording') {
+      current.pause()
+      setAutoPaused(isAutomatic)
+      setSeconds(Math.floor(current.seconds()))
+    }
     notifyDesktop('paused')
     setState('paused')
   }
@@ -126,6 +134,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
       if (desktop) setUnavailable(await desktop.recording('recording'))
       if (!resuming.current || current.state !== 'paused') return
       current.resume()
+      setAutoPaused(false)
       setState('recording')
     } catch (reason) {
       pauseCurrent()
@@ -136,11 +145,22 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
   }
   const stop = () => {
     const current = recorder.current
-    if (current && current.state !== 'inactive') current.stop()
+    if (!current || current.state === 'inactive') return
+    if (
+      desktop &&
+      current.state === 'paused' &&
+      !confirm(
+        'Stop and share only ' +
+          time(current.seconds()) +
+          '? Nothing was recorded while paused. Cancel to go back and resume.',
+      )
+    )
+      return
+    current.stop()
   }
 
   const handleShortcut = useEffectEvent((command: string) => {
-    if (command === 'reveal') pauseCurrent()
+    if (command === 'reveal') pauseCurrent(true)
     if (command === 'pause') void pause()
     if (command === 'stop') stop()
   })
@@ -163,8 +183,9 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
     }
     window.addEventListener('beforeunload', guard)
     const timer = setInterval(() => {
-      if (recorder.current?.state === 'recording') setSeconds((v) => v + 1)
-    }, 1000)
+      const current = recorder.current
+      if (current?.state === 'recording') setSeconds(Math.floor(current.seconds()))
+    }, 250)
     return () => {
       clearInterval(timer)
       window.removeEventListener('beforeunload', guard)
@@ -229,8 +250,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
       }
       if (camera.stream) {
         composite = await compositeCamera(screen, camera.stream, camera.placement, () => {
-          setError('The camera overlay stopped working. Recording has ended.')
-          stop()
+          recorder.current?.stop('The camera overlay stopped working.')
         })
         setDisplay(screen)
         setRatio(composite.ratio)
@@ -250,7 +270,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
         combined: new MediaStream([composite?.track ?? screenTrack, ...mix.trackList]),
         originals,
         bitrate: Number(quality) * 1e6,
-        finish: async (blob, originalList, isIncomplete) => {
+        finish: async (blob, originalList, report) => {
           setState('saving')
           cleanup()
           camera.clear()
@@ -258,9 +278,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
           setDisplay(undefined)
           try {
             const name = title.trim() || 'Recording · ' + new Date().toLocaleString()
-            await save(blob, name, !!microphone && isTranscribing, originalList)
-            if (isIncomplete)
-              notify('An encoder stopped early. Check your recording and original files.')
+            await save(blob, name, !!microphone && isTranscribing, originalList, report)
             setTitle('')
           } catch (e) {
             setError(message(e))
@@ -271,7 +289,17 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
           }
         },
       })
-      screenTrack.onended = stop
+      const session = recorder.current
+      screenTrack.onended = () =>
+        session.stop(
+          desktop || session.state === 'paused' ? 'Screen sharing ended unexpectedly.' : undefined,
+        )
+      for (const track of [cameraTrack, microphone, desktopTrack]) {
+        track?.addEventListener('ended', () => session.flag('A recording device disconnected.'), {
+          once: true,
+        })
+      }
+      setAutoPaused(false)
       setLabel(source?.name || screenTrack.label || 'Shared screen')
       setSeconds(0)
       notifyDesktop('recording')
@@ -316,6 +344,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
     error,
     meter,
     isActive,
+    isAutoPaused,
     stopTest,
     checkMic,
     pause,

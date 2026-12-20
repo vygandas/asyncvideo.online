@@ -2,6 +2,7 @@ import { time } from '@asyncvideo/api-client/format'
 import { Pause, Play, Square } from 'lucide-react'
 interface ControlsProps {
   unavailableList?: string[]
+  isAutoPaused?: boolean
   state: string
   label: string
   seconds: number
@@ -11,6 +12,7 @@ interface ControlsProps {
 }
 export const Controls = ({
   unavailableList = [],
+  isAutoPaused = false,
   state,
   label,
   seconds,
@@ -24,9 +26,15 @@ export const Controls = ({
       {state === 'paused' ? 'Paused' : 'Recording'}
     </div>
     <div className="clock">{time(seconds)}</div>
-    <p>{label}</p>
+    {isAutoPaused ? (
+      <p className="pause-notice" role="alert">
+        Reopening the recorder paused all inputs. Choose Resume to keep recording.
+      </p>
+    ) : (
+      <p>{label}</p>
+    )}
     <div className="row center">
-      <button className="recorder-pause-button" onClick={pause}>
+      <button className={'recorder-pause-button' + (isAutoPaused ? ' primary' : '')} onClick={pause}>
         {state === 'paused' ? (
           <>
             <Play /> Resume
@@ -37,7 +45,7 @@ export const Controls = ({
           </>
         )}
       </button>
-      <button className="recorder-stop-button primary" onClick={stop}>
+      <button className={'recorder-stop-button' + (isAutoPaused ? '' : ' primary')} onClick={stop}>
         <Square fill="currentColor" /> Stop & share
       </button>
     </div>
