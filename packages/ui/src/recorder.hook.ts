@@ -1,4 +1,3 @@
-import { time } from '@asyncvideo/api-client/format'
 import type { CaptureReport } from './capture-report.interface'
 import { recordSession } from './record-session.util'
 import { mixAudio } from './mix-audio.util'
@@ -55,6 +54,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
   const [unavailableList, setUnavailable] = useState<string[]>([])
   const [label, setLabel] = useState('')
   const [countdown, setCountdown] = useState(0)
+  const [isConfirming, setConfirming] = useState(false)
   const [isAutoPaused, setAutoPaused] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
@@ -135,6 +135,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
       if (!resuming.current || current.state !== 'paused') return
       current.resume()
       setAutoPaused(false)
+      setConfirming(false)
       setState('recording')
     } catch (reason) {
       pauseCurrent()
@@ -146,18 +147,21 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
   const stop = () => {
     const current = recorder.current
     if (!current || current.state === 'inactive') return
-    if (
-      desktop &&
-      current.state === 'paused' &&
-      !confirm(
-        'Stop and share only ' +
-          time(current.seconds()) +
-          '? Nothing was recorded while paused. Cancel to go back and resume.',
-      )
-    )
+    if (desktop && current.state === 'paused') {
+      if (!resuming.current) setConfirming(true)
       return
+    }
     current.stop()
   }
+  const confirmation = isConfirming
+    ? {
+        onCancel: () => setConfirming(false),
+        onShare: () => {
+          const current = recorder.current
+          if (current?.state === 'paused' && !resuming.current) current.stop()
+        },
+      }
+    : undefined
 
   const handleShortcut = useEffectEvent((command: string) => {
     if (command === 'reveal') pauseCurrent(true)
@@ -300,6 +304,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
         })
       }
       setAutoPaused(false)
+      setConfirming(false)
       setLabel(source?.name || screenTrack.label || 'Shared screen')
       setSeconds(0)
       notifyDesktop('recording')
@@ -345,6 +350,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
     meter,
     isActive,
     isAutoPaused,
+    confirmation,
     stopTest,
     checkMic,
     pause,

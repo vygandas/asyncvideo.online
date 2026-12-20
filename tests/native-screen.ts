@@ -106,17 +106,12 @@ export const checkNativeScreen = async (
     await resume.waitFor()
     await page.getByRole('alert').filter({ hasText: 'paused all inputs' }).waitFor()
     const pausedAt = await page.locator('.clock').innerText()
-    await page.evaluate(() => {
-      const confirm = window.confirm
-      window.confirm = (question) => {
-        window.confirm = confirm
-        document.body.dataset.stopQuestion = question
-        return false
-      }
-    })
     await page.getByText('Stop & share').click()
-    const question = await page.evaluate(() => document.body.dataset.stopQuestion)
-    assert.ok(question?.includes('Stop and share only ' + pausedAt))
+    await page
+      .getByRole('alert')
+      .filter({ hasText: 'Share only ' + pausedAt })
+      .waitFor()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.waitForTimeout(500)
     assert.equal(await page.locator('.clock').innerText(), pausedAt)
     await page.screenshot({ path: 'test-results/native-paused.png' })

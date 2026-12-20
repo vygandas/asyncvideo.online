@@ -48,6 +48,7 @@ export const Recorder = (props: RecorderProps) => {
     meter,
     isActive,
     isAutoPaused,
+    confirmation,
     stopTest,
     checkMic,
     pause,
@@ -112,6 +113,7 @@ export const Recorder = (props: RecorderProps) => {
         <Controls
           state={state}
           isAutoPaused={isAutoPaused}
+          confirmation={confirmation}
           label={label}
           seconds={seconds}
           isDesktop={!!desktop}

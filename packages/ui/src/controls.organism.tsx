@@ -1,6 +1,11 @@
 import { time } from '@asyncvideo/api-client/format'
 import { Pause, Play, Square } from 'lucide-react'
+interface StopConfirmation {
+  onCancel: () => void
+  onShare: () => void
+}
 interface ControlsProps {
+  confirmation?: StopConfirmation
   unavailableList?: string[]
   isAutoPaused?: boolean
   state: string
@@ -13,6 +18,7 @@ interface ControlsProps {
 export const Controls = ({
   unavailableList = [],
   isAutoPaused = false,
+  confirmation,
   state,
   label,
   seconds,
@@ -26,29 +32,47 @@ export const Controls = ({
       {state === 'paused' ? 'Paused' : 'Recording'}
     </div>
     <div className="clock">{time(seconds)}</div>
-    {isAutoPaused ? (
-      <p className="pause-notice" role="alert">
-        Reopening the recorder paused all inputs. Choose Resume to keep recording.
-      </p>
+    {confirmation ? (
+      <>
+        <p className="pause-notice" role="alert">
+          Share only {time(seconds)}? Nothing was recorded while paused.
+        </p>
+        <div className="row center">
+          <button className="confirm-share-button" onClick={confirmation.onShare}>
+            Share {time(seconds)}
+          </button>
+          <button className="cancel-share-button primary" onClick={confirmation.onCancel}>
+            Cancel
+          </button>
+        </div>
+      </>
     ) : (
-      <p>{label}</p>
-    )}
-    <div className="row center">
-      <button className={'recorder-pause-button' + (isAutoPaused ? ' primary' : '')} onClick={pause}>
-        {state === 'paused' ? (
-          <>
-            <Play /> Resume
-          </>
+      <>
+        {isAutoPaused ? (
+          <p className="pause-notice" role="alert">
+            Reopening the recorder paused all inputs. Choose Resume to keep recording.
+          </p>
         ) : (
-          <>
-            <Pause /> Pause
-          </>
+          <p>{label}</p>
         )}
-      </button>
-      <button className={'recorder-stop-button' + (isAutoPaused ? '' : ' primary')} onClick={stop}>
-        <Square fill="currentColor" /> Stop & share
-      </button>
-    </div>
+        <div className="row center">
+          <button className={'recorder-pause-button' + (isAutoPaused ? ' primary' : '')} onClick={pause}>
+            {state === 'paused' ? (
+              <>
+                <Play /> Resume
+              </>
+            ) : (
+              <>
+                <Pause /> Pause
+              </>
+            )}
+          </button>
+          <button className={'recorder-stop-button' + (isAutoPaused ? '' : ' primary')} onClick={stop}>
+            <Square fill="currentColor" /> Stop & share
+          </button>
+        </div>
+      </>
+    )}
     {isDesktop && unavailableList.length > 0 && (
       <small>
         Unavailable shortcuts · {unavailableList.join(', ')}. Use the controls here or in the tray.

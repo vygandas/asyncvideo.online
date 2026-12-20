@@ -21,10 +21,14 @@ const setupPreferences = (handle, show, send, capture) => {
   let { shortcut, isTrayEnabled } = load(file)
   let state = 'idle'
   let tray
+  const sendControl = (command) => {
+    if (command === 'stop' && state === 'paused') show()
+    send(command)
+  }
   const refresh = () => {
     if (isTrayEnabled && !tray) {
       try {
-        tray = createTray(show, send)
+        tray = createTray(show, sendControl)
       } catch (error) {
         console.error('Tray unavailable', error.name)
       }
@@ -68,7 +72,7 @@ const setupPreferences = (handle, show, send, capture) => {
     if (!['idle', 'recording', 'paused'].includes(next)) throw Error('Invalid recording state')
     if (state === 'idle' && next !== 'idle') {
       for (const [command, key] of Object.entries(recordingKeys)) {
-        if (globalShortcut.register(key, () => send(command))) {
+        if (globalShortcut.register(key, () => sendControl(command))) {
           activeKeyList.push(key)
           continue
         }

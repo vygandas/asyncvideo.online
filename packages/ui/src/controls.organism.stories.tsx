@@ -28,3 +28,7 @@ export const Paused: Story = {
 export const Reopened: Story = {
   args: { ...Paused.args, seconds: 19, isAutoPaused: true },
 }
+
+export const ConfirmDuration: Story = {
+  args: { ...Reopened.args, confirmation: { onCancel: fn(), onShare: fn() } },
+}
