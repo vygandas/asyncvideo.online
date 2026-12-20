@@ -1,0 +1,91 @@
+import { api, editVideo, message } from '@asyncvideo/api-client'
+
+import type { Video } from '@asyncvideo/contracts'
+import { LockKeyhole, Trash2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Modal } from './modal.molecule'
+
+interface VideoSettingsProps {
+  video: Video
+  done: () => void
+}
+export const VideoSettings = ({ video, done }: VideoSettingsProps) => {
+  const [access, setAccess] = useState(video.access)
+  const [error, setError] = useState('')
+  const [title, setTitle] = useState(video.title)
+  const [password, setPassword] = useState('')
+  const change = async (
+    method: 'PATCH' | 'DELETE',
+    body?: import('@asyncvideo/contracts/schemas').VideoChange,
+  ) => {
+    try {
+      if (body) await editVideo(video.id, body)
+      if (!body) await api('/videos/' + video.id, method)
+      done()
+    } catch (e) {
+      setError(message(e))
+    }
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    void change('PATCH', access === 'password' ? { access, password } : { access })
+  }
+  return (
+    <Modal title="Manage video" close={done}>
+      <div className="stack">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void change('PATCH', { title })
+          }}
+        >
+          <label>
+            Video title
+            <div className="row">
+              <input value={title} required maxLength={150} onChange={(e) => setTitle(e.target.value)} />
+              <button disabled={video.title === title}>Rename</button>
+            </div>
+          </label>
+        </form>
+        <form className="stack" onSubmit={submit}>
+          <label>
+            Who can watch
+            <select value={access} onChange={(e) => setAccess(e.target.value as Video['access'])}>
+              <option value="unlisted">Anyone with the link</option>
+              <option value="password">Anyone with the password</option>
+              <option value="private">Only me</option>
+            </select>
+          </label>
+          {access === 'password' && (
+            <input
+              type="password"
+              placeholder="New password · 8 characters minimum"
+              minLength={8}
+              required
+              maxLength={256}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+          <small>Saving revokes the existing link. A new one is created for shared videos.</small>
+          <button className="primary">{access === video.access ? 'Replace link' : 'Save access'}</button>
+        </form>
+        {video.access !== 'private' && (
+          <button onClick={() => change('PATCH', { access: 'private' })}>
+            <LockKeyhole />
+            Revoke link & make private
+          </button>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <button
+          className="delete"
+          onClick={() => {
+            if (confirm('Permanently delete this video and its analytics?')) void change('DELETE')
+          }}
+        >
+          <Trash2 />
+          Delete video
+        </button>
+      </div>
+    </Modal>
+  )
+}

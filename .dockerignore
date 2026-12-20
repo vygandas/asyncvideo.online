@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.env*
+.git
+.data
+test-results
+apps/desktop/renderer
+*.log
+
+**/.next
+**/out
+**/storybook-static

@@ -1,0 +1,62 @@
+# Asyncvideo
+
+Record a screen or window, stop, and paste the link. Your organization owns the domain, database, video files and device credentials. Viewers can open an unlisted link in a browser without an account.
+
+Asyncvideo is an early self-hosted release under [AGPL-3.0-only](LICENSE). It runs without a vendor login, cloud transcription service or GPU.
+
+## Run locally with Docker Compose
+
+Install Docker with Compose and Node.js 22.20 or newer. From a new checkout run
+
+```sh
+node scripts/setup-local.mjs
+docker compose build api
+docker compose up -d --no-build
+```
+
+Open [localhost:3080](http://localhost:3080). Sign in with `admin@example.test` and the generated `ADMIN_PASSWORD` in the local `.env`. The setup script generates random passwords and refuses to overwrite an existing file. Run it once per installation. The API initializes PostgreSQL on first start.
+
+1. Choose **New recording** or upload an MP4, MOV or WebM. Screen capture requires a secure browser context such as localhost or HTTPS.
+2. Select a microphone or mute it, check the meter, and choose a quality setting. Choose a window or screen. Pause and resume as needed.
+3. **Stop & share** saves a local copy for upload. Once the worker finishes, the app copies an unlisted link. If the browser denies clipboard access, use **Copy link** on the video card.
+4. Open **Manage video** to rename, require a password, make the recording private, replace its link, or delete it. Changing access invalidates the previous link and all its media URLs.
+
+A localhost link only works on that machine. Before sharing externally, configure your HTTPS origin and reverse proxy using the [hosting guide](docs/hosting.md).
+
+## Connect a desktop recorder
+
+In **Users**, create accounts for other members. In **API keys**, choose the account and give each device a name. Save the key when shown. Enter the server URL and key in the desktop app. A recorder can manage its owner's videos. Account administration requires a signed-in browser.
+
+| Platform | Release target |
+| --- | --- |
+| Linux | AppImage |
+| Windows | NSIS installer |
+| macOS | DMG |
+
+Tagged builds run on native GitHub Actions runners. This checkout does not include published releases. See [desktop setup](docs/desktop.md) for running from source, OS permissions, local captions and release checks.
+
+## How a recording reaches a viewer
+
+- The React recorder runs in Electron and in the web dashboard. It compresses the capture locally, optionally applies microphone processing, and puts the stopped file in IndexedDB. Reopening the same profile with the same account resumes an interrupted upload.
+- The NestJS API serves a Next.js static export and the HTTP API on one origin. It checks credentials and quotas before accepting 4 MiB parts. PostgreSQL records the durable offset and queues the completed upload.
+- Independent NestJS workers claim jobs with short PostgreSQL locks and renewable leases. FFmpeg outputs H.264 video, optional AAC audio, a poster and a single HLS rendition with an `.m3u8` playlist. The original upload is removed after successful conversion.
+- The API checks access for the playlist, each segment, poster and WebVTT captions. The media directory or bucket stays private. Playback analytics report play sessions and time played for the owner.
+- PostgreSQL notifications and authenticated WebSockets carry cache tags. RTK Query refreshes active subscriptions across tabs and devices.
+
+## Project guide
+
+| Task | Guide |
+| --- | --- |
+| Configure Compose, S3, R2, backups and worker replicas | [Hosting](docs/hosting.md) |
+| Configure a Railway project and create a reusable template | [Railway](.railway/README.md) |
+| Integrate another uploader | [Upload protocol](docs/uploads.md) and [local OpenAPI](http://localhost:3080/api/openapi.json) |
+| Enable read-only tools with an OAuth provider | [MCP](docs/mcp.md) |
+| Develop, run Storybook, test and cut a release | [Contributing](CONTRIBUTING.md) |
+
+## Current limits
+
+The recorder uploads after Stop. Closing it during capture can lose the unfinished recording. Keep the profile and local site data until the recording is playable. The server produces one rendition up to 1080p at 30 fps. There is no adaptive bitrate ladder, webcam overlay, system audio capture or timeline editor. The optional local speech model is installed separately. Playback counts represent sessions, not unique people.
+
+## License
+
+You can use, modify, distribute and commercially host this software under the [GNU Affero General Public License version 3 only](LICENSE). If you run a modified version over a network, prominently offer its corresponding source to the users of that version at no charge. Set `SOURCE_URL` to the exact source for your deployment. The release image embeds a link to its build commit. Contributions are welcome under the same license.

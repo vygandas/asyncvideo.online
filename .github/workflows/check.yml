@@ -1,0 +1,22 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm setup:local && pnpm db:up
+      - run: pnpm knip && pnpm storybook:build
+      - run: pnpm build && pnpm test && pnpm test:browser
+      - run: pnpm test:s3
+      - run: docker build -t asyncvideo:ci .

@@ -1,0 +1,27 @@
+# Desktop recorder
+
+Run `pnpm install --frozen-lockfile` and `pnpm desktop` from the repository root with Node.js 22.20+ and pnpm 10.33.0. Electron downloads its runtime on first use. To produce an installer for the current platform run `pnpm dist:desktop`. Build output goes to `apps/desktop/dist`.
+
+## Connect and record
+
+1. Sign in on the web. Under **API keys**, issue a key for the person who will own the recordings.
+2. Enter the server origin, such as `https://video.example.org`, and the one-time key in the app. Plain HTTP is accepted only on loopback. The app remembers the connection when OS encryption is available. If Linux reports a plaintext key store, the key stays in memory for this session.
+3. Choose 2, 4 or 8 Mbps as the capture target. Results depend on the recorder and content. Use high detail for code and fine text. Choose **Test mic** to request microphone permission, see available devices and check the input level. Noise reduction requests echo cancellation, automatic gain control and noise suppression where supported.
+4. Choose the screen or window. Use **Pause**, **Resume** and **Stop & share**. During capture the app requests Ctrl or Command + Shift + P for pause/resume and Ctrl or Command + Shift + S for stop. A desktop environment may reserve a shortcut.
+5. The recording is stored in this app profile after Stop. Keep the app open for immediate upload and clipboard delivery. If disconnected, reconnect to the same server and account. Use the download icon on a pending recording for a backup. Clearing profile data can remove pending recordings.
+
+Screen and microphone access are granted by the operating system. On macOS, check Privacy & Security settings and relaunch after changing permissions. On Linux Wayland, a working PipeWire and desktop portal setup is needed. A system picker may offer only the source chosen through the portal. On Windows check microphone privacy settings. The packaged builds are unsigned during development.
+
+## Optional local captions
+
+Install FFmpeg and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with the `whisper-cli` executable on the app's PATH. Download a compatible multilingual model locally. Set `WHISPER_MODEL` to an absolute path, then launch the app from that environment.
+
+```sh
+WHISPER_MODEL=/absolute/path/ggml-base.bin pnpm desktop
+```
+
+On Windows PowerShell, set `$env:WHISPER_MODEL` before launch. Enable **Local captions** in the recorder and use a microphone. Once the recording is playable the desktop app extracts 16 kHz mono audio in a temporary directory, runs the local model, and sends WebVTT subtitles to the same server. No audio is sent to an AI service. Keep the recorder open until captions finish, then reload the watch page. Caption generation is best-effort. The link still works if transcription fails or the app closes.
+
+## Native release checks
+
+For each platform, select a real window with moving text and narrate it. Check microphone levels, pause and resume, stop via shortcut, disconnect and reconnect during an upload, and verify clipboard delivery. Watch on a signed-out phone. Check speech synchronization, seeking, captions, fullscreen and readability. Replace the link and verify the old playlist and segments stop working. Test locked and private videos with a separate browser profile. These checks complement the synthetic capture tests.

@@ -1,0 +1,9 @@
+{
+  "ignoreBinaries": ["ffmpeg"],
+  "workspaces": {
+    ".": { "entry": ["scripts/*.mjs", "tests/*.test.ts", "tests/*.integration.ts"] },
+    ".railway": { "entry": ["railway.ts"] },
+    "apps/desktop": { "entry": ["src/preload.cjs", "src/main.tsx"] },
+    "packages/ui": { "entry": [".storybook/*.ts", "src/**/*.stories.tsx"] }
+  }
+}

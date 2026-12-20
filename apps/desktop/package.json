@@ -1,0 +1,64 @@
+{
+  "name": "@asyncvideo/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/main.cjs",
+  "description": "Record your screen and share from your own server",
+  "author": "Asyncvideo contributors",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never",
+    "build": "vite build --base=./ --outDir renderer"
+  },
+  "devDependencies": {
+    "@asyncvideo/ui": "workspace:*",
+    "@fontsource-variable/inter": "^5.2.8",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.12",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "vite": "^8.4.4"
+  },
+  "build": {
+    "appId": "online.asyncvideo.recorder",
+    "productName": "Asyncvideo",
+    "files": [
+      "src/*.cjs",
+      "renderer/**/*"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Record narration for your video.",
+        "NSScreenCaptureUsageDescription": "Capture a selected screen or window."
+      }
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "AudioVideo",
+      "syncDesktopName": true
+    },
+    "executableName": "asyncvideo",
+    "extraResources": [
+      {
+        "from": "../../LICENSE",
+        "to": "LICENSE.asyncvideo.txt"
+      }
+    ]
+  },
+  "desktopName": "asyncvideo.desktop"
+}

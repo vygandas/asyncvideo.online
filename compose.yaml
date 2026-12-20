@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: asyncvideo
+      POSTGRES_USER: asyncvideo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run pnpm setup:local}
+    ports:
+      - "127.0.0.1:15438:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "asyncvideo"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    image: ${ASYNCVIDEO_IMAGE:-asyncvideo:local}
+    env_file: .env
+    environment: &env
+      DATABASE_URL: postgres://asyncvideo:${POSTGRES_PASSWORD}@postgres:5432/asyncvideo
+      DATA_DIR: /data
+    depends_on:
+      postgres: {condition: service_healthy}
+    ports: ["127.0.0.1:3080:3080"]
+    volumes: ["media:/data"]
+    init: true
+    restart: unless-stopped
+  worker:
+    build: .
+    image: ${ASYNCVIDEO_IMAGE:-asyncvideo:local}
+    env_file: .env
+    environment:
+      <<: *env
+      ADMIN_PASSWORD: ""
+    command: ["node", "--import", "tsx", "apps/worker/src/main.ts"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes: ["media:/data"]
+    init: true
+    restart: unless-stopped
+volumes:
+  postgres:
+  media:

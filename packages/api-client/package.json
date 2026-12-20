@@ -1,0 +1,12 @@
+{
+  "name": "@asyncvideo/api-client",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/client.ts",
+    "./format": "./src/format.util.ts"
+  },
+  "dependencies": {
+    "@asyncvideo/contracts": "workspace:*"
+  }
+}

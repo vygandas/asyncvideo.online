@@ -1,0 +1,162 @@
+import {
+  api,
+  ApiError,
+  beginUpload,
+  copy,
+  desktop,
+  message,
+  sendPart,
+  watchPath,
+} from '@asyncvideo/api-client'
+import { CHUNK_SIZE, type Video } from '@asyncvideo/contracts'
+import { openDB } from 'idb'
+import { useEffect, useRef, useState } from 'react'
+
+type Pending = { id: string; title: string; blob: Blob; scope: string; transcribe: boolean }
+const local = openDB('asyncvideo', 1, {
+  upgrade(db) {
+    db.createObjectStore('outbox', { keyPath: 'id' }).createIndex('scope', 'scope')
+  },
+})
+let speech = Promise.resolve()
+const captions = async (job: Pending) => {
+  if (!desktop) return
+  for (let start = 0; start < job.blob.size; start += CHUNK_SIZE) {
+    await desktop.transcribe(
+      new Uint8Array(await job.blob.slice(start, start + CHUNK_SIZE).arrayBuffer()),
+    )
+  }
+  const text = await desktop.transcribe()
+  const { server } = await desktop.state()
+  const me = await api<{ id: string }>('/me')
+  if (server + '#' + me.id !== job.scope) throw Error('Connection changed')
+  await api('/videos/' + job.id + '/captions', 'PUT', { text })
+}
+
+export const useOutbox = (
+  server: string,
+  owner: string,
+  refresh: () => void,
+  notify: (s: string) => void,
+) => {
+  const scope = server + '#' + owner
+  const [pendingList, setPending] = useState<Pending[]>([])
+  const [progress, setProgress] = useState<Record<string, string>>({})
+  const running = useRef(new Set<string>())
+  const mounted = useRef(true)
+  const update = (id: string, label: string) => setProgress((current) => ({ ...current, [id]: label }))
+
+  const remove = async (id: string) => {
+    setPending((itemList) => itemList.filter((item) => item.id !== id))
+    await (await local).delete('outbox', id)
+  }
+  const upload = async (job: Pending) => {
+    const { id, blob, title } = job
+    if (running.current.has(id) || !mounted.current) return
+    running.current.add(id)
+    const path = '/videos/' + id
+    update(id, 'Connecting…')
+    let retry = false
+    try {
+      if (!navigator.onLine) throw Error('Offline')
+      let video = await beginUpload({ id, title, owner, size: blob.size })
+      for (let offset = video.received; offset < blob.size; offset += CHUNK_SIZE) {
+        if (!mounted.current) return
+        update(id, 'Uploading ' + Math.floor((100 * offset) / blob.size) + '%')
+        const part = await blob.slice(offset, offset + CHUNK_SIZE).arrayBuffer()
+        await sendPart(id, offset, new Uint8Array(part))
+      }
+      update(id, 'Processing video…')
+      refresh()
+      while (mounted.current) {
+        video = await api<Video>(path)
+        if (video.status === 'failed') {
+          update(id, 'Failed to process video')
+          return
+        }
+        if (video.status === 'ready') break
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+      }
+      if (!mounted.current) return
+      if (job.transcribe) {
+        notify('Creating captions on this device…')
+        speech = speech
+          .then(() => captions(job))
+          .then(() => {
+            notify('Captions added')
+            refresh()
+          })
+          .catch(() => notify('Caption generation failed. Your recording is playable.'))
+      }
+      if (video.access !== 'private') {
+        try {
+          await copy(server + watchPath(video))
+          notify('Video ready. Link copied!')
+        } catch {
+          notify('Video ready. Use Copy link to share it.')
+        }
+      }
+      await remove(id)
+      refresh()
+    } catch (error) {
+      retry = !(error instanceof ApiError) || error.status >= 500 || error.status === 409
+      update(id, retry ? 'Offline · retrying shortly' : message(error))
+    } finally {
+      running.current.delete(id)
+      if (retry) window.setTimeout(() => void resume(id), 15000)
+    }
+  }
+  const resume = async (id: string) => {
+    if (!mounted.current) return
+    const job = await (await local).get('outbox', id)
+    if (job?.scope === scope) void upload(job)
+  }
+  useEffect(() => {
+    mounted.current = true
+    const restore = async () => {
+      const jobList: Pending[] = await (await local).getAllFromIndex('outbox', 'scope', scope)
+      if (!mounted.current) return
+      setPending(jobList)
+      jobList.forEach((job) => void upload(job))
+    }
+    void restore().catch(() => notify('Local upload storage is unavailable'))
+    window.addEventListener('online', restore)
+    return () => {
+      mounted.current = false
+      window.removeEventListener('online', restore)
+    }
+  }, [scope])
+  const enqueue = async (blob: Blob, title: string, transcribe = false) => {
+    if (!blob.size) throw Error('The recording is empty')
+    const job = { id: crypto.randomUUID(), title, blob, scope, transcribe }
+    try {
+      await (await local).put('outbox', job)
+      void navigator.storage
+        .persist?.()
+        .catch(() => notify('The upload is saved locally, but this profile may clear temporary data.'))
+    } catch {
+      download(job)
+      throw Error('Local storage is full. A backup download was requested.')
+    }
+    setPending((itemList) => [job, ...itemList])
+    void upload(job)
+  }
+  const retry = async (job: Pending) => {
+    try {
+      if (progress[job.id]?.startsWith('Failed to process'))
+        await api('/videos/' + job.id + '/retry', 'POST')
+      await upload(job)
+    } catch (e) {
+      notify(message(e))
+    }
+  }
+  return { enqueue, pendingList, progress, retry, remove }
+}
+
+export const download = (job: Pending) => {
+  const anchor = document.createElement('a')
+  anchor.href = URL.createObjectURL(job.blob)
+  anchor.download = job.title + (job.blob.type.includes('mp4') ? '.mp4' : '.webm')
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 60000)
+}

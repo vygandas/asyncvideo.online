@@ -1,0 +1,33 @@
+{
+  "name": "@asyncvideo/ui",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@asyncvideo/api-client": "workspace:*",
+    "@asyncvideo/contracts": "workspace:*",
+    "@reduxjs/toolkit": "^2.16.0",
+    "idb": "^8.0.3",
+    "lucide-react": "^0.552.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-redux": "^9.3.2"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@storybook/react-vite": "^11.0.7",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "storybook": "^11.0.7",
+    "vite": "^8.4.4"
+  },
+  "exports": {
+    ".": "./src/dashboard.container.tsx",
+    "./styles.css": "./src/styles.css",
+    "./logo.atom": "./src/logo.atom.tsx",
+    "./source-link.atom": "./src/source-link.atom.tsx"
+  },
+  "scripts": {
+    "storybook": "storybook dev -p 6006 --no-open",
+    "storybook:build": "storybook build -o storybook-static"
+  }
+}

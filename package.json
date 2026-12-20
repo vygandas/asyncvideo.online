@@ -1,0 +1,42 @@
+{
+  "name": "asyncvideo",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.20"
+  },
+  "scripts": {
+    "setup:local": "node scripts/setup-local.mjs",
+    "db:up": "docker compose up -d --wait postgres",
+    "build": "pnpm --filter @asyncvideo/web build && pnpm typecheck",
+    "typecheck": "tsc --noEmit",
+    "api": "node --env-file-if-exists=.env --import tsx apps/api/src/main.ts",
+    "worker": "node --env-file-if-exists=.env --import tsx apps/worker/src/main.ts",
+    "dev": "pnpm --filter @asyncvideo/web build && concurrently -k -n api,worker \"pnpm api\" \"pnpm worker\"",
+    "desktop": "pnpm --filter @asyncvideo/desktop build && pnpm --filter @asyncvideo/desktop start",
+    "dist:desktop": "pnpm --filter @asyncvideo/desktop build && pnpm --filter @asyncvideo/desktop dist",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:integration": "node --env-file-if-exists=.env --import tsx --test tests/*.integration.ts",
+    "test:browser": "RUN_BROWSER=1 pnpm test:integration",
+    "test:desktop": "RUN_DESKTOP=1 pnpm test:integration",
+    "test:s3": "sh scripts/test-s3.sh",
+    "storybook": "pnpm --filter @asyncvideo/ui storybook",
+    "storybook:build": "pnpm --filter @asyncvideo/ui storybook:build",
+    "format": "prettier --write \"apps/**/src/**/*.{ts,tsx,cjs}\" \"packages/**/src/**/*.{ts,tsx,css}\" scripts tests",
+    "test:compose": "node --env-file=.env scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@asyncvideo/contracts": "workspace:*",
+    "@asyncvideo/core": "workspace:*",
+    "@types/node": "^22.19.1",
+    "concurrently": "^9.2.1",
+    "jose": "^6.3.1",
+    "knip": "^6.57.0",
+    "playwright": "1.66.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3"
+  }
+}
