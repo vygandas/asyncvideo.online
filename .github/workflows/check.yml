@@ -1,14 +1,27 @@
 name: Check
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      STORYBOOK_DISABLE_TELEMETRY: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
           cache: pnpm
@@ -16,7 +29,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pnpm exec playwright install --with-deps chromium --only-shell
       - run: pnpm setup:local && pnpm db:up
-      - run: pnpm knip && pnpm storybook:build
-      - run: pnpm build && pnpm test && pnpm test:browser
-      - run: pnpm test:s3
-      - run: docker build -t asyncvideo:ci .
+      - run: pnpm verify
+      - name: Build server and test HLS in Compose
+        run: |
+          docker compose build api
+          docker compose up -d --no-build --wait --wait-timeout 120
+          pnpm test:compose

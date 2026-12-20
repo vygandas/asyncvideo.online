@@ -1,5 +1,5 @@
 import { date, time } from '@asyncvideo/api-client/format'
-import type { Video } from '@asyncvideo/contracts'
+import type { Video } from '@asyncvideo/contracts/video.model'
 import { Copy, Ellipsis, Eye, Film, Link2, LockKeyhole, Play, RefreshCw } from 'lucide-react'
 interface CardProps {
   video: Video
@@ -13,7 +13,7 @@ export const VideoCard = ({ video, isCompact, onPlay, onEdit, onCopy, onRetry }:
   <article className="video-card">
     {!isCompact && (
       <button
-        className="thumb"
+        className="video-thumbnail-button thumb"
         disabled={video.status !== 'ready'}
         aria-label={'Watch ' + video.title}
         onClick={onPlay}
@@ -37,7 +37,7 @@ export const VideoCard = ({ video, isCompact, onPlay, onEdit, onCopy, onRetry }:
     <div className="details row">
       <div className="grow">
         <button
-          className="title"
+          className="video-title-button title"
           onClick={onPlay}
           disabled={video.status !== 'ready'}
           title={video.title}
@@ -61,16 +61,26 @@ export const VideoCard = ({ video, isCompact, onPlay, onEdit, onCopy, onRetry }:
         </small>
       </div>
       {video.status === 'ready' && video.access !== 'private' && (
-        <button className="icon" title="Copy link" aria-label="Copy link" onClick={onCopy}>
+        <button
+          className="video-copy-button icon"
+          title="Copy link"
+          aria-label="Copy link"
+          onClick={onCopy}
+        >
           <Copy />
         </button>
       )}
       {video.status === 'failed' && (
-        <button className="icon" aria-label="Retry processing" onClick={onRetry}>
+        <button className="video-retry-button icon" aria-label="Retry processing" onClick={onRetry}>
           <RefreshCw />
         </button>
       )}
-      <button className="icon" title="Manage video" aria-label="Manage video" onClick={onEdit}>
+      <button
+        className="video-manage-button icon"
+        title="Manage video"
+        aria-label="Manage video"
+        onClick={onEdit}
+      >
         <Ellipsis />
       </button>
     </div>

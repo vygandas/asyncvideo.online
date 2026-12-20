@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from '@asyncvideo/contracts'
+import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import {
   AccountDto,
   BrandDto,
@@ -12,28 +12,28 @@ import {
   UserStateDto,
 } from '@asyncvideo/contracts/request.dto'
 import { z } from 'zod'
-import { origin } from './auth.ts'
+import { origin } from './auth.service.ts'
 
-const email = z.email()
-const id = z.uuid()
-const created = z.iso.datetime()
-const user = z.object({ id, email, admin: z.boolean(), disabled: z.boolean() })
-const brand = BrandDto.schema.extend({ source: z.string() })
-const device = z.object({ id, email, created, name: z.string() })
-const playback = z.object({ title: z.string(), created, duration: z.number(), captions: z.boolean() })
-const video = playback.extend({
-  id,
-  token: z.uuid(),
-  access: z.enum(['unlisted', 'private', 'password']),
-  status: z.enum(['uploading', 'queued', 'processing', 'ready', 'failed']),
-  size: z.number(),
-  received: z.number(),
-  views: z.number(),
-  seconds: z.number(),
-})
-const json = (schema: z.ZodType) => ({
-  'application/json': { schema: z.toJSONSchema(schema, { io: 'input' }) },
-})
+import { brandSchema as brand } from '@asyncvideo/contracts/brand.model'
+import { userSchema as user } from '@asyncvideo/contracts/user.model'
+import { deviceSchema as device } from '@asyncvideo/contracts/device.model'
+import { playbackSchema as playback } from '@asyncvideo/contracts/playback.model'
+import { videoSchema as video } from '@asyncvideo/contracts/video.model'
+import {
+  emptySchema as empty,
+  sessionSchema,
+  receivedSchema,
+  ticketSchema,
+  errorSchema,
+} from '@asyncvideo/contracts/response.schema'
+const json = (schema: z.ZodType, summary?: string) => {
+  const result = z.toJSONSchema(schema, { io: 'input' })
+  return {
+    'application/json': {
+      schema: summary ? { title: summary, description: summary + ' response.', ...result } : result,
+    },
+  }
+}
 const session = { Session: [] }
 const deviceKey = { DeviceKey: [] }
 const binary = { schema: { type: 'string', format: 'binary' } }
@@ -47,13 +47,13 @@ const operation = (summary: string, result: z.ZodType, body?: z.ZodType, status 
   summary,
   ...(body ? { requestBody: { required: true, content: json(body) } } : {}),
   responses: {
-    [status]: { description: summary, content: json(result) },
-    default: { description: 'Request failed', content: json(z.object({ message: z.string() })) },
+    [status]: { description: summary, content: json(result, summary) },
+    default: { description: 'Request failed', content: json(errorSchema) },
   },
 })
 const post = (summary: string, result: z.ZodType, request?: z.ZodType) =>
   operation(summary, result, request, 201)
-const empty = z.object({})
+
 const parameter = (name: string) => ({
   name,
   in: 'path',
@@ -62,8 +62,8 @@ const parameter = (name: string) => ({
 })
 const token = parameter('token')
 const recording = parameter('video')
-const signedIn = [session]
-const publicAccess = [{}, session, { PlaybackPass: [] }]
+const sessionAccessList = [session]
+const publicAccessList = [{}, session, { PlaybackPass: [] }]
 const videoPath = '/api/videos/{video}'
 const watch = '/api/watch/{token}'
 export const openapi = {
@@ -89,49 +89,55 @@ export const openapi = {
   },
   security: [session, deviceKey],
   paths: {
-    '/api/login': { post: { ...post('Sign in', user, LoginDto.schema), security: [] } },
-    '/api/logout': { post: { ...post('End session', empty), security: signedIn } },
+    '/api/login': { post: { ...post('Sign in', LoginDto.result, LoginDto.schema), security: [] } },
+    '/api/logout': { post: { ...post('End session', empty), security: sessionAccessList } },
     '/api/session': {
-      get: { ...operation('Current session', z.object({ user: user.nullable() })), security: [] },
+      get: { ...operation('Current session', sessionSchema), security: [] },
     },
     '/api/me': { get: operation('Current user', user) },
     '/api/events': {
-      post: post('Issue a single-use ticket for /events', z.object({ ticket: z.string() })),
+      post: post('Issue a single-use ticket for /events', ticketSchema),
     },
     '/api/brand': {
       get: { ...operation('Read branding', brand), security: [] },
       put: {
-        ...operation('Update branding as an administrator', brand, BrandDto.schema),
-        security: signedIn,
+        ...operation('Update branding as an administrator', BrandDto.result, BrandDto.schema),
+        security: sessionAccessList,
       },
     },
     '/api/users': {
-      get: { ...operation('List workspace members', z.array(user)), security: signedIn },
-      post: { ...post('Create a member', user, AccountDto.schema), security: signedIn },
+      get: { ...operation('List workspace members', z.array(user)), security: sessionAccessList },
+      post: {
+        ...post('Create a member', AccountDto.result, AccountDto.schema),
+        security: sessionAccessList,
+      },
     },
     '/api/users/{uid}': {
       parameters: [parameter('uid')],
-      patch: { ...operation('Set account state', empty, UserStateDto.schema), security: signedIn },
+      patch: {
+        ...operation('Set account state', UserStateDto.result, UserStateDto.schema),
+        security: sessionAccessList,
+      },
     },
     '/api/keys': {
-      get: { ...operation('List devices', z.array(device)), security: signedIn },
+      get: { ...operation('List devices', z.array(device)), security: sessionAccessList },
       post: {
-        ...post('Issue a device key', z.object({ id, key: z.string() }), KeyDto.schema),
-        security: signedIn,
+        ...post('Issue a device key', KeyDto.result, KeyDto.schema),
+        security: sessionAccessList,
       },
     },
     '/api/keys/{key}': {
       parameters: [parameter('key')],
-      delete: { ...operation('Revoke a device key', empty), security: signedIn },
+      delete: { ...operation('Revoke a device key', empty), security: sessionAccessList },
     },
     '/api/videos': {
       get: operation('List my videos', z.array(video)),
-      post: post('Start or resume an upload', video, UploadDto.schema),
+      post: post('Start or resume an upload', UploadDto.result, UploadDto.schema),
     },
     [videoPath]: {
       parameters: [recording],
       get: operation('Get my video', video),
-      patch: operation('Change title or access', video, EditDto.schema),
+      patch: operation('Change title or access', EditDto.result, EditDto.schema),
       delete: operation('Delete my video', empty),
     },
     [videoPath + '/retry']: { parameters: [recording], post: post('Retry processing', video) },
@@ -146,25 +152,25 @@ export const openapi = {
         },
       ],
       put: {
-        ...operation('Append exactly 4 MiB or all remaining bytes', z.object({ received: z.number() })),
+        ...operation('Append exactly 4 MiB or all remaining bytes', receivedSchema),
         requestBody: { required: true, content: { 'application/octet-stream': binary } },
       },
     },
     [videoPath + '/captions']: {
       parameters: [recording],
-      put: operation('Upload captions', video, CaptionsDto.schema),
+      put: operation('Upload captions', CaptionsDto.result, CaptionsDto.schema),
     },
     [watch]: {
       parameters: [token],
-      get: { ...operation('Get playback metadata', playback), security: publicAccess },
+      get: { ...operation('Get playback metadata', playback), security: publicAccessList },
     },
     [watch + '/unlock']: {
       parameters: [token],
-      post: { ...post('Unlock playback', empty, PasswordDto.schema), security: [] },
+      post: { ...post('Unlock playback', PasswordDto.result, PasswordDto.schema), security: [] },
     },
     [watch + '/play']: {
       parameters: [token],
-      post: { ...post('Record watch time', empty, PlayDto.schema), security: publicAccess },
+      post: { ...post('Record watch time', PlayDto.result, PlayDto.schema), security: publicAccessList },
     },
     [watch + '/{asset}']: {
       parameters: [
@@ -181,7 +187,7 @@ export const openapi = {
       ],
       get: {
         summary: 'Stream protected media',
-        security: publicAccess,
+        security: publicAccessList,
         responses: { 200: { description: 'Media bytes', content: assetContent } },
       },
     },

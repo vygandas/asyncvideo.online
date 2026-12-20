@@ -4,7 +4,8 @@
   "private": true,
   "exports": {
     ".": "./src/client.ts",
-    "./format": "./src/format.util.ts"
+    "./format": "./src/format.util.ts",
+    "./*": "./src/*.ts"
   },
   "dependencies": {
     "@asyncvideo/contracts": "workspace:*"

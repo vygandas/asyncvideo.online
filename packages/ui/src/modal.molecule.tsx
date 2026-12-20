@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useId, type ReactNode } from 'react'
 interface ModalProps {
   title: string
   close: () => void
@@ -7,6 +7,7 @@ interface ModalProps {
   isBusy?: boolean
 }
 export const Modal = ({ title, close, children, isBusy = false }: ModalProps) => {
+  const headingId = useId()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -16,15 +17,16 @@ export const Modal = ({ title, close, children, isBusy = false }: ModalProps) =>
   return (
     <dialog
       ref={ref}
+      aria-labelledby={headingId}
       onCancel={(e) => {
         e.preventDefault()
         if (!isBusy) close()
       }}
     >
       <div className="row spread modalHeader">
-        <h2>{title}</h2>
+        <h2 id={headingId}>{title}</h2>
         {!isBusy && (
-          <button className="icon" aria-label="Close" onClick={close}>
+          <button className="modal-close-button icon" aria-label="Close" onClick={close}>
             <X />
           </button>
         )}

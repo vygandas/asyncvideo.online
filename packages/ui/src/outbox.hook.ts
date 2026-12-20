@@ -1,18 +1,12 @@
-import {
-  api,
-  ApiError,
-  beginUpload,
-  copy,
-  desktop,
-  message,
-  sendPart,
-  watchPath,
-} from '@asyncvideo/api-client'
-import { CHUNK_SIZE, type Video } from '@asyncvideo/contracts'
+import { desktop } from '@asyncvideo/api-client/desktop'
+import { api, ApiError, beginUpload, copy, message, sendPart, watchPath } from '@asyncvideo/api-client'
+import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
+import { userSchema } from '@asyncvideo/contracts/user.model'
+import { videoSchema } from '@asyncvideo/contracts/video.model'
 import { openDB } from 'idb'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
-type Pending = { id: string; title: string; blob: Blob; scope: string; transcribe: boolean }
+type Pending = { id: string; title: string; blob: Blob; scope: string; isTranscribing: boolean }
 const local = openDB('asyncvideo', 1, {
   upgrade(db) {
     db.createObjectStore('outbox', { keyPath: 'id' }).createIndex('scope', 'scope')
@@ -28,7 +22,7 @@ const captions = async (job: Pending) => {
   }
   const text = await desktop.transcribe()
   const { server } = await desktop.state()
-  const me = await api<{ id: string }>('/me')
+  const me = userSchema.parse(await api('/me'))
   if (server + '#' + me.id !== job.scope) throw Error('Connection changed')
   await api('/videos/' + job.id + '/captions', 'PUT', { text })
 }
@@ -56,7 +50,7 @@ export const useOutbox = (
     running.current.add(id)
     const path = '/videos/' + id
     update(id, 'Connecting…')
-    let retry = false
+    let isRetryable = false
     try {
       if (!navigator.onLine) throw Error('Offline')
       let video = await beginUpload({ id, title, owner, size: blob.size })
@@ -69,7 +63,7 @@ export const useOutbox = (
       update(id, 'Processing video…')
       refresh()
       while (mounted.current) {
-        video = await api<Video>(path)
+        video = videoSchema.parse(await api(path))
         if (video.status === 'failed') {
           update(id, 'Failed to process video')
           return
@@ -78,7 +72,7 @@ export const useOutbox = (
         await new Promise((resolve) => setTimeout(resolve, 2000))
       }
       if (!mounted.current) return
-      if (job.transcribe) {
+      if (job.isTranscribing) {
         notify('Creating captions on this device…')
         speech = speech
           .then(() => captions(job))
@@ -99,11 +93,12 @@ export const useOutbox = (
       await remove(id)
       refresh()
     } catch (error) {
-      retry = !(error instanceof ApiError) || error.status >= 500 || error.status === 409
-      update(id, retry ? 'Offline · retrying shortly' : message(error))
+      isRetryable = !(error instanceof ApiError) || error.status >= 500 || error.status === 409
+      update(id, isRetryable ? 'Offline · retrying shortly' : message(error))
     } finally {
       running.current.delete(id)
-      if (retry) window.setTimeout(() => void resume(id), 15000)
+      if (isRetryable)
+        window.setTimeout(() => void resume(id).catch((error) => notify(message(error))), 15000)
     }
   }
   const resume = async (id: string) => {
@@ -111,24 +106,27 @@ export const useOutbox = (
     const job = await (await local).get('outbox', id)
     if (job?.scope === scope) void upload(job)
   }
+  const restoreJob = useEffectEvent((job: Pending) => void upload(job))
+  const restoreFailed = useEffectEvent(() => notify('Local upload storage is unavailable'))
   useEffect(() => {
     mounted.current = true
     const restore = async () => {
       const jobList: Pending[] = await (await local).getAllFromIndex('outbox', 'scope', scope)
       if (!mounted.current) return
       setPending(jobList)
-      jobList.forEach((job) => void upload(job))
+      jobList.forEach((job) => restoreJob(job))
     }
-    void restore().catch(() => notify('Local upload storage is unavailable'))
-    window.addEventListener('online', restore)
+    const reconnect = () => void restore().catch(restoreFailed)
+    reconnect()
+    window.addEventListener('online', reconnect)
     return () => {
       mounted.current = false
-      window.removeEventListener('online', restore)
+      window.removeEventListener('online', reconnect)
     }
   }, [scope])
-  const enqueue = async (blob: Blob, title: string, transcribe = false) => {
+  const enqueue = async (blob: Blob, title: string, isTranscribing = false) => {
     if (!blob.size) throw Error('The recording is empty')
-    const job = { id: crypto.randomUUID(), title, blob, scope, transcribe }
+    const job = { id: crypto.randomUUID(), title, blob, scope, isTranscribing }
     try {
       await (await local).put('outbox', job)
       void navigator.storage

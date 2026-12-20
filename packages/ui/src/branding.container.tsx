@@ -1,6 +1,6 @@
 import { api, message } from '@asyncvideo/api-client'
 
-import type { Brand } from '@asyncvideo/contracts'
+import { brandSchema, type Brand } from '@asyncvideo/contracts/brand.model'
 import { ImagePlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Logo } from './logo.atom'
@@ -15,7 +15,7 @@ export const Branding = ({ brand, update, notify }: BrandingProps) => {
   const save = async (e: FormEvent) => {
     e.preventDefault()
     try {
-      update(await api('/brand', 'PUT', draft))
+      update(brandSchema.parse(await api('/brand', 'PUT', draft)))
       notify('Branding saved')
     } catch (e) {
       notify(message(e))
@@ -30,6 +30,7 @@ export const Branding = ({ brand, update, notify }: BrandingProps) => {
       <label>
         Organization name
         <input
+          className="brand-name-input"
           value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           required
@@ -41,6 +42,7 @@ export const Branding = ({ brand, update, notify }: BrandingProps) => {
           <ImagePlus />
           Upload logo
           <input
+            className="brand-logo-input"
             hidden
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -55,13 +57,17 @@ export const Branding = ({ brand, update, notify }: BrandingProps) => {
           />
         </label>
         {draft.logo && (
-          <button type="button" onClick={() => setDraft({ ...draft, logo: '' })}>
+          <button
+            className="brand-remove-button"
+            type="button"
+            onClick={() => setDraft({ ...draft, logo: '' })}
+          >
             Remove
           </button>
         )}
       </div>
       <small>PNG, JPEG or WebP up to 250 KB</small>
-      <button className="primary">Save changes</button>
+      <button className="brand-save-button primary">Save changes</button>
     </form>
   )
 }

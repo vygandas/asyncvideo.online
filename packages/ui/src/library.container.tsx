@@ -1,27 +1,19 @@
-import { api, copy, desktop, message, watchPath, type Connection } from '@asyncvideo/api-client'
+import { type Connection } from '@asyncvideo/api-client/connection.interface'
+import { desktop } from '@asyncvideo/api-client/desktop'
+import { api, copy, message, watchPath } from '@asyncvideo/api-client'
 
-import type { Brand, User, Video } from '@asyncvideo/contracts'
+import type { Brand } from '@asyncvideo/contracts/brand.model'
+import type { User } from '@asyncvideo/contracts/user.model'
+import type { Video } from '@asyncvideo/contracts/video.model'
 import {
-  BarChart3,
   Video as Camera,
   Check,
-  ChevronDown,
-  Clapperboard,
-  Download,
   ExternalLink,
   Film,
-  KeyRound,
-  LayoutGrid,
-  List,
   LogOut,
   MonitorPlay,
-  Palette,
   Plus,
-  RefreshCw,
-  Search,
   Upload,
-  Users,
-  X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Analytics } from './analytics.container'
@@ -29,7 +21,10 @@ import { Branding } from './branding.container'
 import { Empty } from './empty.molecule'
 import { Logo } from './logo.atom'
 import { Modal } from './modal.molecule'
-import { SourceLink } from './source-link.atom'
+import { Sidebar } from './sidebar.container'
+import { Filters } from './filters.organism'
+import { PendingUpload } from './pending-upload.molecule'
+import { RecorderPreferences } from './preferences.container'
 import { dashboardApi } from './state/dashboard.api'
 import { VideoCard } from './video-card.organism'
 import { VideoSettings } from './video-settings.container'
@@ -70,27 +65,14 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   const refresh = async () => {
     await refetch()
   }
-  useEffect(() => {
-    if (error) notify('Could not refresh the video library')
-  }, [error])
+
   const outbox = useOutbox(connection.server, user.id, refresh, notify)
-  const save = async (blob: Blob, title: string, transcribe = false) => {
-    await outbox.enqueue(blob, title, transcribe)
+  const save = async (blob: Blob, title: string, isTranscribing = false) => {
+    await outbox.enqueue(blob, title, isTranscribing)
     setRecord(false)
     setUpload(false)
     setPage('My videos')
   }
-  const navigationList = [
-    ['My videos', Clapperboard],
-    ['Analytics', BarChart3],
-    ['API keys', KeyRound],
-    ...(user.admin
-      ? ([
-          ['Users', Users],
-          ['Branding', Palette],
-        ] as const)
-      : []),
-  ] as const
   const resultList = videoList.filter(
     (v) =>
       !outbox.pendingList.some((j) => j.id === v.id) &&
@@ -98,6 +80,13 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   )
   if (sort === 'Oldest') resultList.reverse()
   if (sort === 'Most played') resultList.sort((a, b) => b.views - a.views)
+  useEffect(
+    () =>
+      desktop?.onShortcut((command) => {
+        if (command === 'show') setRecord(true)
+      }),
+    [],
+  )
   const open = (video: Video) => {
     if (video.status !== 'ready') return
     if (desktop) void desktop.open(watchPath(video))
@@ -105,11 +94,11 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   }
   const actions = (
     <div className="row actions">
-      <button onClick={() => setUpload(true)}>
+      <button className="video-upload-button" onClick={() => setUpload(true)}>
         <Upload />
         Upload
       </button>
-      <button className="primary" onClick={() => setRecord(true)}>
+      <button className="video-record-button primary" onClick={() => setRecord(true)}>
         <Camera />
         New recording
       </button>
@@ -121,68 +110,51 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
         <header className="row spread">
           <Logo />
           <div className="row">
+            <RecorderPreferences isBusy={isBusy} />
             <button
               aria-label="Open workspace"
               title={connection.server}
-              className="icon"
+              className="open-workspace-button icon"
               onClick={() => desktop?.open('/')}
             >
               <ExternalLink />
             </button>
-            <button className="icon" aria-label="Disconnect" disabled={isBusy} onClick={logout}>
+            <button
+              className="recorder-disconnect-button icon"
+              aria-label="Disconnect"
+              disabled={isBusy}
+              onClick={logout}
+            >
               <LogOut />
             </button>
           </div>
         </header>
       ) : (
-        <aside>
-          <Logo />
-          <nav>
-            {navigationList.map(([title, Icon], index) => (
-              <div key={title}>
-                {index === 0 && <small>Workspace</small>}
-                {index === 2 && <small>Settings</small>}
-                <button
-                  className={page === title ? 'active' : ''}
-                  onClick={() => {
-                    setPage(title)
-                    void refresh()
-                  }}
-                >
-                  <Icon />
-                  {title}
-                </button>
-              </div>
-            ))}
-          </nav>
-          <div className="foot">
-            <SourceLink brand={brand} />
-            <div className="account row">
-              <span className="avatar">{user.email[0]}</span>
-              <div className="grow">
-                <strong title={user.email}>{user.email}</strong>
-                <small>{user.admin ? 'Administrator' : 'Member'}</small>
-              </div>
-              <button className="icon" title="Sign out" aria-label="Sign out" onClick={logout}>
-                <LogOut />
-              </button>
-            </div>
-          </div>
-        </aside>
+        <Sidebar
+          brand={brand}
+          user={user}
+          page={page}
+          onLogout={logout}
+          onNavigate={(title) => {
+            setPage(title)
+            void refresh()
+          }}
+        />
       )}
       <main>
+        {error && <p role="alert">Could not refresh the video library.</p>}
         {desktop ? (
           <>
             <small className="server">
               {user.email} · {connection.server}
             </small>
-            {!connection.persistent && (
+            {!connection.isPersistent && (
               <small>Keyring unavailable. The key is kept for this session only.</small>
             )}
             <div className="switch">
               <button
                 disabled={isBusy}
-                className={isRecorderOpen ? 'selected' : ''}
+                className={'recorder-tab-button ' + (isRecorderOpen ? 'selected' : '')}
                 onClick={() => setRecord(true)}
               >
                 <MonitorPlay />
@@ -190,14 +162,20 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
               </button>
               <button
                 disabled={isBusy}
-                className={!isRecorderOpen ? 'selected' : ''}
+                className={'library-tab-button ' + (!isRecorderOpen ? 'selected' : '')}
                 onClick={() => setRecord(false)}
               >
                 <Film />
                 My videos
               </button>
             </div>
-            {isRecorderOpen && <Recorder whisper={connection.whisper} onBusy={setBusy} save={save} />}
+            {isRecorderOpen && (
+              <Recorder
+                isWhisperAvailable={connection.isWhisperAvailable}
+                onBusy={setBusy}
+                save={save}
+              />
+            )}
           </>
         ) : (
           <div className="row spread pageTop">
@@ -207,84 +185,31 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
         )}
         {(!desktop || !isRecorderOpen) && page === 'My videos' ? (
           <>
-            <div className="row spread filters">
-              <div className="search">
-                <Search />
-                <input
-                  placeholder="Search videos"
-                  aria-label="Search videos"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <div className="row">
-                <label className="sort">
-                  <select
-                    aria-label="Sort videos"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
-                  >
-                    <option>Newest</option>
-                    <option>Oldest</option>
-                    <option>Most played</option>
-                  </select>
-                  <ChevronDown />
-                </label>
-                {!desktop && (
-                  <div className="switch">
-                    <button
-                      aria-label="Grid view"
-                      className={isGrid ? 'selected' : ''}
-                      onClick={() => setGrid(true)}
-                    >
-                      <LayoutGrid />
-                    </button>
-                    <button
-                      aria-label="List view"
-                      className={!isGrid ? 'selected' : ''}
-                      onClick={() => setGrid(false)}
-                    >
-                      <List />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
+            <Filters
+              search={search}
+              sort={sort}
+              isGrid={isGrid}
+              isCompact={!!desktop}
+              onSearch={setSearch}
+              onGrid={setGrid}
+              onSort={setSort}
+            />
             {outbox.pendingList.map((job) => {
               const progress = outbox.progress[job.id] || 'Starting…'
               const isPaused = !/^(Starting|Uploading|Connecting|Processing)/.test(progress)
               return (
-                <div className="line panel pending" key={job.id}>
-                  <Upload />
-                  <div className="grow">
-                    {job.title}
-                    <small>{progress}</small>
-                  </div>
-                  <button className="icon" aria-label="Save local copy" onClick={() => download(job)}>
-                    <Download />
-                  </button>
-                  {isPaused && (
-                    <>
-                      <button
-                        className="icon"
-                        aria-label="Retry upload"
-                        onClick={() => outbox.retry(job)}
-                      >
-                        <RefreshCw />
-                      </button>
-                      <button
-                        className="icon"
-                        aria-label="Discard local copy"
-                        onClick={() => {
-                          if (confirm('Remove this local copy and stop retrying?'))
-                            void outbox.remove(job.id)
-                        }}
-                      >
-                        <X />
-                      </button>
-                    </>
-                  )}
-                </div>
+                <PendingUpload
+                  key={job.id}
+                  title={job.title}
+                  progress={progress}
+                  isPaused={isPaused}
+                  onDownload={() => download(job)}
+                  onRetry={() => void outbox.retry(job)}
+                  onDiscard={() => {
+                    if (confirm('Remove this local copy and stop retrying?'))
+                      void outbox.remove(job.id).catch((error) => notify(message(error)))
+                  }}
+                />
               )
             })}
             {!resultList.length && !outbox.pendingList.length && isReady && (
@@ -331,7 +256,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
       )}
       {!desktop && isRecorderOpen && (
         <Modal title="New recording" isBusy={isBusy} close={() => setRecord(false)}>
-          <Recorder whisper={false} onBusy={setBusy} save={save} />
+          <Recorder isWhisperAvailable={false} onBusy={setBusy} save={save} />
         </Modal>
       )}
       {isUploadOpen && (
@@ -340,6 +265,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
             <Plus />
             Choose a video<small>MP4, MOV or WebM · unlisted link</small>
             <input
+              className="upload-file-input"
               type="file"
               accept="video/mp4,video/webm,video/quicktime"
               onChange={(e) => {

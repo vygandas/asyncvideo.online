@@ -18,11 +18,11 @@ export const desktopCheck = async (origin: string, key: string, folder: string) 
   try {
     await mkdir('test-results', { recursive: true })
     const page = await app.firstWindow({ timeout: 10000 })
-    const errors: string[] = []
+    const errorList: string[] = []
     page.setDefaultTimeout(10000)
-    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('pageerror', (e) => errorList.push(e.message))
     page.on('console', (e) => {
-      if (e.type() === 'error') console.log(e.text().slice(0, 200))
+      if (['warning', 'error'].includes(e.type())) errorList.push(e.text().slice(0, 200))
     })
     await page.getByLabel('Server URL').fill(origin)
     await page.getByLabel('API key', { exact: true }).fill(key)
@@ -66,7 +66,7 @@ export const desktopCheck = async (origin: string, key: string, folder: string) 
     await page.getByText('Stop & share').click()
     await page.getByText('Video ready. Link copied!').waitFor()
     assert.match(await app.evaluate(({ clipboard }) => clipboard.readText()), /\/watch\/[a-f0-9-]+$/)
-    assert.deepEqual(errors, [])
+    assert.deepEqual(errorList, [])
   } finally {
     await app.close()
   }

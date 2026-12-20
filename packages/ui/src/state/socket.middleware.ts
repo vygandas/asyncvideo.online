@@ -1,3 +1,4 @@
+import { ticketSchema } from '@asyncvideo/contracts/response.schema'
 import { api } from '@asyncvideo/api-client'
 import { createAction, type Middleware } from '@reduxjs/toolkit'
 import { dashboardApi, tagList } from './dashboard.api'
@@ -29,14 +30,26 @@ export const socketMiddleware: Middleware = (store) => {
           return
         }
         try {
-          const { ticket } = await api<{ ticket: string }>('/events', 'POST')
+          const { ticket } = ticketSchema.parse(await api('/events', 'POST'))
           if (isClosed) return
           const channel = (socket = new WebSocket(endpoint))
           channel.onopen = () => channel.send(ticket)
           channel.onmessage = (event) => {
-            const tags: unknown = JSON.parse(event.data)
-            if (!Array.isArray(tags) || isClosed) return
-            store.dispatch(dashboardApi.util.invalidateTags(tagList.filter((tag) => tags.includes(tag))))
+            let tagPayload: unknown
+            try {
+              tagPayload = JSON.parse(event.data)
+            } catch (error) {
+              console.info(
+                'Malformed update. Reconnecting.',
+                error instanceof Error ? error.name : 'Invalid message',
+              )
+              channel.close(4000)
+              return
+            }
+            if (!Array.isArray(tagPayload) || isClosed) return
+            store.dispatch(
+              dashboardApi.util.invalidateTags(tagList.filter((tag) => tagPayload.includes(tag))),
+            )
           }
           channel.onclose = retry
         } catch (error) {

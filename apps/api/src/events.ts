@@ -1,3 +1,4 @@
+import { report } from '@asyncvideo/core/report'
 import { db } from '@asyncvideo/core'
 import { digest, secret } from '@asyncvideo/core/password'
 import { Controller, Post, Req } from '@nestjs/common'
@@ -6,8 +7,10 @@ import type { Request } from 'express'
 import type { Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { z } from 'zod'
-import { identify, origin } from './auth.ts'
+import { identify, origin } from './auth.service.ts'
 
+import { queryText } from '@asyncvideo/core/query'
+const redeemTicketQuery = queryText(new URL('./sql/redeem-ticket.sql', import.meta.url))
 @Controller('api')
 export class Events {
   @Post('events')
@@ -18,20 +21,29 @@ export class Events {
     return { ticket }
   }
 }
-type Audience = { id: string; admin: boolean }
-const update = z.object({
-  schema: z.string(),
-  tag: z.enum(['Videos', 'Users', 'Keys', 'Brand']),
-  owner: z.uuid().nullable(),
-})
+type Audience = { id: string; isAdmin: boolean }
+const update = z
+  .string()
+  .transform((text, ctx): unknown => {
+    try {
+      return JSON.parse(text)
+    } catch (error) {
+      report('Malformed notification', error)
+      ctx.addIssue({ code: 'custom', message: 'Malformed notification' })
+      return z.NEVER
+    }
+  })
+  .pipe(
+    z.object({
+      schema: z.string(),
+      tag: z.enum(['Videos', 'Users', 'Keys', 'Brand']),
+      owner: z.uuid().nullable(),
+    }),
+  )
 const authenticate = async (socket: WebSocket, ticket: string) => {
   const {
     rows: [user],
-  } = await db.query<Audience>(
-    `DELETE FROM socket_tickets t USING users u
- WHERE t.owner=u.id AND NOT u.disabled AND t.expires>now() AND t.digest=$1 RETURNING u.id,u.admin`,
-    [digest(ticket)],
-  )
+  } = await db.query<Audience>(redeemTicketQuery, [digest(ticket)])
   if (!user) {
     socket.close(1008)
     return
@@ -43,7 +55,7 @@ const clients = new Map<WebSocket, Audience>()
 const listen = async () => {
   const client = await db.connect()
   client.once('error', (error) => {
-    console.error('Realtime database connection interrupted', error.message)
+    report('Realtime database connection interrupted', error)
     client.release(true)
     for (const socket of clients.keys()) socket.close(1012)
     setTimeout(connect, 2000)
@@ -52,11 +64,11 @@ const listen = async () => {
     rows: [{ schema }],
   } = await client.query('SELECT current_schema() AS schema')
   client.on('notification', (event) => {
-    const parsed = update.safeParse(JSON.parse(event.payload || 'null'))
+    const parsed = update.safeParse(event.payload)
     if (!parsed.success || parsed.data.schema !== schema) return
     const { tag, owner } = parsed.data
     for (const [socket, user] of clients) {
-      if (tag === 'Brand' || user.id === owner || (user.admin && ['Keys', 'Users'].includes(tag)))
+      if (tag === 'Brand' || user.id === owner || (user.isAdmin && ['Keys', 'Users'].includes(tag)))
         socket.send(JSON.stringify([tag]))
     }
   })
@@ -64,7 +76,7 @@ const listen = async () => {
 }
 const connect = () =>
   void listen().catch((error) => {
-    console.error(error)
+    report('Realtime connection failed', error)
     setTimeout(connect, 5000)
   })
 export const startEvents = (server: Server) => {
@@ -79,11 +91,11 @@ export const startEvents = (server: Server) => {
     socket.once('message', (message) => {
       clearTimeout(timeout)
       void authenticate(socket, message.toString()).catch((error) => {
-        console.error(error)
+        report('Realtime connection failed', error)
         socket.close(1011)
       })
     })
-    socket.on('error', (error) => console.error(error.message))
+    socket.on('error', (error) => report('WebSocket failure', error))
     socket.once('close', () => {
       clearTimeout(timeout)
       clearTimeout(renewal)

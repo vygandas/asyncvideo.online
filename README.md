@@ -1,8 +1,16 @@
 # Asyncvideo
 
+[![Builds](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml)
+[![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
+
 Record a screen or window, stop, and paste the link. Your organization owns the domain, database, video files and device credentials. Viewers can open an unlisted link in a browser without an account.
 
 Asyncvideo is an early self-hosted release under [AGPL-3.0-only](LICENSE). It runs without a vendor login, cloud transcription service or GPU.
+
+<p>
+  <img src="docs/images/recorder.png" width="337" alt="Linux desktop recorder with microphone, compression and caption controls">
+  <img src="docs/images/preferences.png" width="337" alt="Preferences for the global shortcut and tray behavior">
+</p>
 
 ## Run locally with Docker Compose
 
@@ -11,7 +19,7 @@ Install Docker with Compose and Node.js 22.20 or newer. From a new checkout run
 ```sh
 node scripts/setup-local.mjs
 docker compose build api
-docker compose up -d --no-build
+docker compose up -d --no-build --wait
 ```
 
 Open [localhost:3080](http://localhost:3080). Sign in with `admin@example.test` and the generated `ADMIN_PASSWORD` in the local `.env`. The setup script generates random passwords and refuses to overwrite an existing file. Run it once per installation. The API initializes PostgreSQL on first start.
@@ -33,7 +41,9 @@ In **Users**, create accounts for other members. In **API keys**, choose the acc
 | Windows | NSIS installer |
 | macOS | DMG |
 
-Tagged builds run on native GitHub Actions runners. This checkout does not include published releases. See [desktop setup](docs/desktop.md) for running from source, OS permissions, local captions and release checks.
+Each [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) builds development packages on native GitHub Actions runners. Sign in to GitHub, open a successful run and download the artifact for your operating system. Development builds are unsigned. Tagged releases also publish the server image.
+
+While the recorder is running, press **Ctrl + Shift + Space** to bring it forward. Use **Command + Shift + Space** on macOS. Open **Preferences** to assign another combination or change what happens when you close the window. See [desktop setup](docs/desktop.md) for running from source, OS permissions, local captions and release checks.
 
 ## How a recording reaches a viewer
 

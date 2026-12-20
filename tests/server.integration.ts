@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from '@asyncvideo/contracts'
+import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { db } from '@asyncvideo/core'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
@@ -36,7 +36,7 @@ test(
       HOST: '127.0.0.1',
       PORT: '17382',
     }
-    const children = ['api', 'worker', 'worker'].map((name) =>
+    const childList = ['api', 'worker', 'worker'].map((name) =>
       spawn(process.execPath, ['--import', 'tsx', 'apps/' + name + '/src/main.ts'], {
         env,
         stdio: ['ignore', 'ignore', 'inherit'],
@@ -44,7 +44,7 @@ test(
     )
     t.after(async () => {
       await Promise.all(
-        children.map(async (child) => {
+        childList.map(async (child) => {
           if (child.exitCode === null && child.signalCode === null) {
             child.kill('SIGTERM')
             await once(child, 'exit')
@@ -66,7 +66,7 @@ test(
       data?: unknown,
       status = method === 'POST' ? 201 : 200,
     ) => {
-      const binary = Buffer.isBuffer(data)
+      const isBinary = Buffer.isBuffer(data)
       const response = await fetch(origin + '/api/' + path, {
         method,
         headers: {
@@ -75,9 +75,11 @@ test(
             : auth
               ? { Cookie: auth }
               : {}),
-          ...(data ? { 'Content-Type': binary ? 'application/octet-stream' : 'application/json' } : {}),
+          ...(data
+            ? { 'Content-Type': isBinary ? 'application/octet-stream' : 'application/json' }
+            : {}),
         },
-        body: binary ? new Uint8Array(data) : JSON.stringify(data),
+        body: isBinary ? new Uint8Array(data) : JSON.stringify(data),
       })
       if (response.status !== status)
         assert.fail(
@@ -98,6 +100,14 @@ test(
       spec.paths['/api/videos'].post.requestBody.content['application/json'].schema.title,
       'Upload',
     )
+    const uploadSchema = spec.paths['/api/videos'].post.requestBody.content['application/json'].schema
+    assert.deepEqual(uploadSchema.required, ['id', 'title', 'size'])
+    assert.equal(uploadSchema.properties.size.type, 'integer')
+    assert.ok(uploadSchema.properties.owner.description)
+    assert.equal(uploadSchema.properties.title.examples[0], 'Product walkthrough')
+    const resultSchema = spec.paths['/api/videos'].post.responses[201].content['application/json'].schema
+    assert.equal(resultSchema.properties.views.type, 'integer')
+    assert.ok(resultSchema.properties.status.examples.length)
     const admin = (await request('login', 'POST', '', { email, password })).headers
       .get('set-cookie')!
       .split(';')[0]
@@ -162,19 +172,22 @@ test(
     const playlist = await (await request(watch + '/index.m3u8')).text()
     assert.ok(playlist.includes('#EXT-X-ENDLIST'))
     assert.ok(playlist.includes('part00002.ts'))
-    const assets = ['', '/index.m3u8', '/part00000.ts', '/poster.jpg', '/captions.vtt']
-    for (const file of assets) assert.ok((await (await request(watch + file)).arrayBuffer()).byteLength)
+    const assetList = ['', '/index.m3u8', '/part00000.ts', '/poster.jpg', '/captions.vtt']
+    for (const file of assetList)
+      assert.ok((await (await request(watch + file)).arrayBuffer()).byteLength)
     const session = crypto.randomUUID()
     for (const seconds of [0, 5, 3]) await request(watch + '/play', 'POST', '', { session, seconds })
     const stats = await (await request(path, 'GET', key)).json()
     assert.equal(stats.views, 1)
     assert.equal(stats.seconds, 5)
     await oauth.check(origin)
+    if (process.env.RUN_NATIVE)
+      await (await import('./native-linux.ts')).nativeCapture(origin, key, folder)
     if (process.env.RUN_DESKTOP) await (await import('./desktop.ts')).desktopCheck(origin, key, folder)
     if (process.env.RUN_BROWSER)
       await (await import('./browser.ts')).checkBrowser(origin, email, password, video.token)
     const locked = await (await request(path, 'PATCH', key, { access: 'password', password })).json()
-    for (const file of assets) {
+    for (const file of assetList) {
       await request(watch + file, 'GET', '', undefined, 404)
       await request('watch/' + locked.token + file, 'GET', '', undefined, 401)
     }

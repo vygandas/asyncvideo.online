@@ -1,6 +1,6 @@
-import { CHUNK_SIZE } from '@asyncvideo/contracts'
+import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { db, migrate } from '@asyncvideo/core'
-import { ArgumentsHost, Catch, ExceptionFilter, Module } from '@nestjs/common'
+import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import express from 'express'
@@ -8,30 +8,21 @@ import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { fileURLToPath } from 'node:url'
 import 'reflect-metadata'
-import { ZodError } from 'zod'
-import { Accounts, bootstrap, origin } from './auth.ts'
+import { ApiExceptionFilter } from './exception.filter.ts'
+import { Accounts } from './accounts.controller.ts'
+import { bootstrap, origin } from './auth.service.ts'
 import { Events, startEvents } from './events.ts'
 import { mountMcp } from './mcp.ts'
 import { openapi } from './openapi.ts'
-import { Videos, Watch } from './videos.ts'
+import { Videos } from './videos.controller.ts'
+import { Watch } from './watch.controller.ts'
 
-@Catch(ZodError)
-class InvalidInput implements ExceptionFilter {
-  catch(error: ZodError, host: ArgumentsHost) {
-    const first = error.issues[0]
-    host
-      .switchToHttp()
-      .getResponse()
-      .status(400)
-      .json({ message: [...first.path, first.message].join(' ') })
-  }
-}
 @Module({ controllers: [Accounts, Videos, Watch, Events] })
 class App {}
 await migrate()
 await bootstrap()
 const app = await NestFactory.create<NestExpressApplication>(App, { bodyParser: false })
-app.useGlobalFilters(new InvalidInput())
+app.useGlobalFilters(new ApiExceptionFilter())
 if (process.env.PROXY_HOPS) app.set('trust proxy', Number(process.env.PROXY_HOPS))
 app.use(
   helmet({

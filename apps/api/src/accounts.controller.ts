@@ -18,66 +18,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 
-import type { User } from '@asyncvideo/contracts'
-import { account, id } from '@asyncvideo/contracts/schemas'
+import { cookie, cookieOpts, identify } from './auth.service.ts'
+import { id } from '@asyncvideo/contracts/schemas'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
-export const origin = new URL(
-  process.env.PUBLIC_URL ||
-    (process.env.RAILWAY_PUBLIC_DOMAIN
-      ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN
-      : 'http://localhost:3080'),
-).origin
-export const cookieOpts = {
-  httpOnly: true,
-  secure: origin.startsWith('https:'),
-  sameSite: 'lax' as const,
-  path: '/',
-}
-export const cookie = (req: Request, key: string) => {
-  return (
-    req.headers.cookie
-      ?.split(/;\s*/)
-      .find((pair) => pair.startsWith(key + '='))
-      ?.slice(key.length + 1) || ''
-  )
-}
-
-export const bootstrap = async () => {
-  const present = await db.query('SELECT 1 FROM users WHERE admin LIMIT 1')
-  if (present.rowCount) return
-  const user = account.safeParse({
-    email: process.env.ADMIN_EMAIL,
-    password: process.env.ADMIN_PASSWORD,
-  })
-  if (!user.success)
-    throw new Error('First start requires ADMIN_EMAIL and ADMIN_PASSWORD (at least 12 characters).')
-  await db.query('INSERT INTO users(email,password,admin) VALUES ($1,$2,true) ON CONFLICT DO NOTHING', [
-    user.data.email,
-    await hashPassword(user.data.password),
-  ])
-}
-
-export const identify = async (
-  req: Request,
-  mode: 'device' | 'browser' | 'admin' = 'device',
-): Promise<User> => {
-  const bearer = req.headers.authorization?.match(/^Bearer (av_[\w-]+)$/)?.[1]
-  const token = bearer || cookie(req, 'session')
-  if (!token) throw new UnauthorizedException('Sign in to continue')
-  const {
-    rows: [user],
-  } = await db.query<User>(
-    `SELECT u.id,u.email,u.admin,u.disabled FROM credentials c JOIN users u ON u.id=c.owner
- WHERE digest=$1 AND NOT disabled AND (name IS NOT NULL)=$2 AND (expires IS NULL OR expires>now())`,
-    [digest(token), Boolean(bearer)],
-  )
-  if (!user) throw new UnauthorizedException('Your session or device key has expired or been revoked')
-  if ((mode !== 'device' && bearer) || (mode === 'admin' && !user.admin)) throw new ForbiddenException()
-  return user
-}
-
+import { queryText } from '@asyncvideo/core/query'
+const devicesQuery = queryText(new URL('./sql/devices.sql', import.meta.url))
 @Controller('api')
 export class Accounts {
   @Post('login')
@@ -136,27 +83,21 @@ export class Accounts {
   @Patch('users/:uid')
   async disable(@Req() req: Request, @Param('uid') uid: string, @Body('disabled') value: unknown) {
     await identify(req, 'admin')
-    const disabled = UserStateDto.parse({ disabled: value }).disabled
+    const isDisabled = UserStateDto.parse({ disabled: value }).disabled
     await transaction(async (client) => {
       const result = await client.query('UPDATE users SET disabled=$2 WHERE id=$1 AND NOT admin', [
         id(uid),
-        disabled,
+        isDisabled,
       ])
       if (!result.rowCount) throw new BadRequestException()
-      if (disabled) await client.query('DELETE FROM credentials WHERE owner=$1', [uid])
+      if (isDisabled) await client.query('DELETE FROM credentials WHERE owner=$1', [uid])
     })
     return {}
   }
   @Get('keys')
   async keys(@Req() req: Request) {
     const user = await identify(req, 'browser')
-    return (
-      await db.query(
-        `SELECT c.id,u.email,c.name,c.created FROM credentials c JOIN users u ON u.id=c.owner
-   WHERE c.name IS NOT NULL AND ($1 OR c.owner=$2) ORDER BY created DESC`,
-        [user.admin, user.id],
-      )
-    ).rows
+    return (await db.query(devicesQuery, [user.admin, user.id])).rows
   }
   @Post('keys')
   async issue(@Req() req: Request, @Body() body: unknown) {

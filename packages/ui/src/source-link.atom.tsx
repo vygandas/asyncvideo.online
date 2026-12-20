@@ -1,4 +1,4 @@
-import type { Brand } from '@asyncvideo/contracts'
+import type { Brand } from '@asyncvideo/contracts/brand.model'
 interface SourceLinkProps {
   brand?: Brand
 }

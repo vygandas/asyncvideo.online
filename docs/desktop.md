@@ -2,6 +2,31 @@
 
 Run `pnpm install --frozen-lockfile` and `pnpm desktop` from the repository root with Node.js 22.20+ and pnpm 10.33.0. Electron downloads its runtime on first use. To produce an installer for the current platform run `pnpm dist:desktop`. Build output goes to `apps/desktop/dist`.
 
+## Linux quick start
+
+Download the Ubuntu artifact from a successful [build on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain). Extract the ZIP and open the directory containing the AppImage. Adjust the version in the filename if needed.
+
+~~~sh
+chmod +x Asyncvideo-0.1.0.AppImage
+./Asyncvideo-0.1.0.AppImage
+~~~
+
+For app menu and Wayland integration, use an AppImage integration tool that installs the bundled *online.asyncvideo.recorder.desktop* entry. If you prefer your desktop's own shortcut settings, point a custom shortcut at the full, stable AppImage path. Launching again shows the existing recorder.
+
+## Shortcuts and system tray
+
+| Action | Linux and Windows | macOS |
+| --- | --- | --- |
+| Show the recorder | Ctrl + Shift + Space | Command + Shift + Space |
+| Pause or resume | Ctrl + Shift + P | Command + Shift + P |
+| Stop and share | Ctrl + Shift + S | Command + Shift + S |
+
+Select **Preferences** in the top right of the recorder or connection screen. Focus **Show recorder**, press a new combination such as Ctrl + Space, then choose **Save settings**. Use the clear button to turn the shortcut off or the reset button to restore the default. A rejected shortcut leaves your previous assignment active. The pause and stop shortcuts are reserved during recording.
+
+With **Keep running in the system tray** enabled, closing the window hides the app. Use the tray menu to show the recorder, pause or stop a recording, or quit. If your desktop hides tray icons, reopen the app from the launcher. Disable the tray setting to quit on close. The built-in launcher shortcut works while the app is running. It never begins recording automatically.
+
+Wayland uses the desktop shortcut portal. A compositor may require permission or reserve a combination. Check [Electron's Linux shortcut notes](https://www.electronjs.org/docs/latest/api/global-shortcut#usage-on-linux) and your desktop keyboard settings if a shortcut appears registered but has no effect.
+
 ## Connect and record
 
 1. Sign in on the web. Under **API keys**, issue a key for the person who will own the recordings.

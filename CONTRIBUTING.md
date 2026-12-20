@@ -28,22 +28,35 @@ The development command exports the web app, starts the API and runs a separate 
 
 Read [AGENTS.md](AGENTS.md) for workspace conventions. Keep business logic in hooks, services and containers. Add colocated stories for presentational components. Use shared request schemas for both dashboard and API validation. Add new schema changes as forward migrations under the advisory lock. Keep queries subscribed while awaiting results. Realtime messages invalidate cache tags, never substitute for authorization.
 
-## Verification
+## Before pushing
 
-```sh
-pnpm build
-pnpm test
-pnpm test:integration
+~~~sh
+pnpm hooks:install
+pnpm check
+~~~
+
+The first command configures this clone to run the versioned pre-push hook. If you already have custom hooks, review *.githooks/pre-push* before changing your hooks path. The hook checks for uncommitted changes and sensitive filenames, then runs the same fast checks as CI. It needs no running services.
+
+| Command | Coverage |
+| --- | --- |
+| pnpm format | Apply Prettier across the workspace, including build configuration |
+| pnpm check | Formatting, Oxlint with warnings treated as failures, project conventions, TypeScript, Knip and unit tests |
+| pnpm verify | All fast checks plus Storybook, production web build, browser journeys, PostgreSQL, FFmpeg and S3 tests |
+| pnpm verify:linux | All of the above plus AppImage packaging, Electron, global shortcuts and native X11 capture |
+| pnpm test:compose | Upload, process, play and delete a sample video against a running local Compose deployment |
+
+The conventions script uses the TypeScript compiler to check source structure, identifier naming, inline types, Storybook placement, semantic CSS tags and subscribed RTK Query reads. It also checks SQL files for foreign keys. Review responsibility boundaries, accessibility and duplication by hand. Make a change to an existing test only when the intended behavior changes.
+
+For the full Linux run, start the dedicated local test database with **pnpm db:up**, install FFmpeg, Docker, xvfb, xauth and xdotool, then run
+
+~~~sh
 pnpm exec playwright install chromium --only-shell
-pnpm test:browser
-pnpm test:s3
-pnpm knip
-pnpm storybook:build
-```
+pnpm verify:linux
+~~~
 
-Use a dedicated local test database. Integration tests create an isolated schema and two workers and clean up their test data. Run these suites sequentially since they share a local port. The browser test uses simulated capture devices, verifies reconnect and checks live updates between two tabs. The S3 test starts a temporary local SeaweedFS container. Use `pnpm storybook` to work on individual components.
+The integration suites create temporary PostgreSQL schemas and two independent workers. Run suites sequentially because they share a local API port. The S3 suite starts a temporary SeaweedFS container. The browser test checks reconnect, playback and cross-tab updates. The native Linux test records an isolated Xvfb screen, hides the window, uses system shortcuts and checks the resulting HLS link. It leaves the host display alone. Check real microphones, platform permissions and Wayland with the [native checklist](docs/desktop.md).
 
-On Linux, build the AppImage with `pnpm dist:desktop` then run `pnpm test:desktop` for the packaged app smoke test. To exercise a running local Compose deployment, `pnpm test:compose` signs in using the local bootstrap credentials, checks an HLS playlist and deletes its temporary recording. Check real devices using the [native checklist](docs/desktop.md).
+Inspect the screenshots in *test-results/* and click through the affected screens before merging. Run **pnpm storybook** for component development.
 
 ## Releases
 

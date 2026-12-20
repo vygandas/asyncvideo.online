@@ -1,6 +1,6 @@
 import { api, editVideo, message } from '@asyncvideo/api-client'
 
-import type { Video } from '@asyncvideo/contracts'
+import { videoSchema, type Video } from '@asyncvideo/contracts/video.model'
 import { LockKeyhole, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Modal } from './modal.molecule'
@@ -16,7 +16,7 @@ export const VideoSettings = ({ video, done }: VideoSettingsProps) => {
   const [password, setPassword] = useState('')
   const change = async (
     method: 'PATCH' | 'DELETE',
-    body?: import('@asyncvideo/contracts/schemas').VideoChange,
+    body?: import('@asyncvideo/contracts/video-change.type').VideoChange,
   ) => {
     try {
       if (body) await editVideo(video.id, body)
@@ -42,15 +42,27 @@ export const VideoSettings = ({ video, done }: VideoSettingsProps) => {
           <label>
             Video title
             <div className="row">
-              <input value={title} required maxLength={150} onChange={(e) => setTitle(e.target.value)} />
-              <button disabled={video.title === title}>Rename</button>
+              <input
+                className="video-title-input"
+                value={title}
+                required
+                maxLength={150}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <button className="video-rename-button" disabled={video.title === title}>
+                Rename
+              </button>
             </div>
           </label>
         </form>
         <form className="stack" onSubmit={submit}>
           <label>
             Who can watch
-            <select value={access} onChange={(e) => setAccess(e.target.value as Video['access'])}>
+            <select
+              className="video-access-select"
+              value={access}
+              onChange={(e) => setAccess(videoSchema.shape.access.parse(e.target.value))}
+            >
               <option value="unlisted">Anyone with the link</option>
               <option value="password">Anyone with the password</option>
               <option value="private">Only me</option>
@@ -58,6 +70,7 @@ export const VideoSettings = ({ video, done }: VideoSettingsProps) => {
           </label>
           {access === 'password' && (
             <input
+              className="video-password-input"
               type="password"
               placeholder="New password · 8 characters minimum"
               minLength={8}
@@ -67,17 +80,19 @@ export const VideoSettings = ({ video, done }: VideoSettingsProps) => {
             />
           )}
           <small>Saving revokes the existing link. A new one is created for shared videos.</small>
-          <button className="primary">{access === video.access ? 'Replace link' : 'Save access'}</button>
+          <button className="video-access-save-button primary">
+            {access === video.access ? 'Replace link' : 'Save access'}
+          </button>
         </form>
         {video.access !== 'private' && (
-          <button onClick={() => change('PATCH', { access: 'private' })}>
+          <button className="video-revoke-button" onClick={() => change('PATCH', { access: 'private' })}>
             <LockKeyhole />
             Revoke link & make private
           </button>
         )}
         {error && <p role="alert">{error}</p>}
         <button
-          className="delete"
+          className="video-delete-button delete"
           onClick={() => {
             if (confirm('Permanently delete this video and its analytics?')) void change('DELETE')
           }}

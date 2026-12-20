@@ -1,0 +1,94 @@
+const { app, globalShortcut } = require('electron')
+const { readFileSync, writeFileSync, renameSync } = require('node:fs')
+const { join } = require('node:path')
+const { createLauncher, defaultShortcut, isValidShortcut, recordingKeys } = require('./shortcut.cjs')
+const { createTray } = require('./tray.cjs')
+
+const load = (file) => {
+  try {
+    const value = JSON.parse(readFileSync(file, 'utf8'))
+    if (isValidShortcut(value.shortcut) && typeof value.isTrayEnabled === 'boolean') return value
+    throw Error('Invalid recorder preferences')
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('Could not restore preferences', error.name)
+    return { shortcut: defaultShortcut, isTrayEnabled: true }
+  }
+}
+
+const setupPreferences = (handle, show, send) => {
+  const file = join(app.getPath('userData'), 'preferences.json')
+  const launcher = createLauncher(globalShortcut, show)
+  let { shortcut, isTrayEnabled } = load(file)
+  let state = 'idle'
+  let tray
+  let isTrayAvailable = true
+  const refresh = () => {
+    if (isTrayEnabled && !tray) {
+      try {
+        tray = createTray(show, send)
+      } catch (error) {
+        isTrayAvailable = false
+        console.error('Tray unavailable', error.name)
+      }
+    }
+    if (!isTrayEnabled && tray) {
+      tray.destroy()
+      tray = undefined
+    }
+    tray?.refresh(state, launcher.isActive() ? shortcut : '')
+  }
+  const read = () => ({
+    shortcut,
+    isShortcutActive: launcher.isActive(),
+    isTrayEnabled,
+    isTrayAvailable,
+    defaultShortcut,
+  })
+  try {
+    launcher.replace(shortcut, () => {})
+  } catch (error) {
+    console.info('Launcher unavailable', error.name)
+  }
+  refresh()
+  handle('preferences', read)
+  handle('configure', (next, isEnabled) => {
+    if (typeof isEnabled !== 'boolean' || state !== 'idle') throw Error('Cannot change preferences')
+    launcher.replace(next, () => {
+      writeFileSync(file + '.tmp', JSON.stringify({ shortcut: next, isTrayEnabled: isEnabled }), {
+        mode: 0o600,
+      })
+      renameSync(file + '.tmp', file)
+    })
+    shortcut = next
+    isTrayEnabled = isEnabled
+    refresh()
+    return read()
+  })
+  let unavailableList = []
+  const activeKeyList = []
+  handle('recording', (next) => {
+    if (!['idle', 'recording', 'paused'].includes(next)) throw Error('Invalid recording state')
+    if (state === 'idle' && next !== 'idle') {
+      for (const [command, key] of Object.entries(recordingKeys)) {
+        if (globalShortcut.register(key, () => send(command))) {
+          activeKeyList.push(key)
+          continue
+        }
+        unavailableList.push(command)
+      }
+    }
+    if (next === 'idle') {
+      for (const key of activeKeyList.splice(0)) globalShortcut.unregister(key)
+      unavailableList = []
+    }
+    state = next
+    refresh()
+    return unavailableList
+  })
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll()
+    tray?.destroy()
+  })
+  return { isBusy: () => state !== 'idle', canHide: () => Boolean(tray) }
+}
+module.exports = { setupPreferences }

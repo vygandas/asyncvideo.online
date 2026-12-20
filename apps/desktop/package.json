@@ -27,7 +27,8 @@
     "productName": "Asyncvideo",
     "files": [
       "src/*.cjs",
-      "renderer/**/*"
+      "renderer/**/*",
+      "build/icon.png"
     ],
     "mac": {
       "target": [
@@ -60,5 +61,5 @@
       }
     ]
   },
-  "desktopName": "asyncvideo.desktop"
+  "desktopName": "online.asyncvideo.recorder.desktop"
 }

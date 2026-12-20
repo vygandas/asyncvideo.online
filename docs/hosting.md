@@ -14,6 +14,7 @@ For an internet-facing deployment, choose an administrative email and a long ran
 | `HOST`, `PORT` | API defaults to all IPv4 interfaces on 3080. In Compose keep the internal port at 3080. |
 | `PROXY_HOPS` | Set only when the API can be reached exclusively through a known number of trusted forwarding proxies. |
 | `MAX_UPLOAD_MB`, `USER_QUOTA_MB` | Maximum per upload and per user in MiB. Defaults are 2048 and 20480. Quota reserves declared source bytes including unfinished uploads. Actual disk use varies with encoding. |
+| `SENTRY_DSN` | Optional error intake controlled by the operator. The API and worker send a fixed operation description, error category and reporting stack. No DSN is configured by default. Keep the DSN server-side. |
 | `SOURCE_URL` | Accessible URL of the corresponding source. Shown on the sign-in, library and watch pages. |
 
 A minimal Caddy site on the Compose host can proxy both HTTP and WebSockets.

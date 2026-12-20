@@ -1,6 +1,7 @@
 import { time } from '@asyncvideo/api-client/format'
 import { Pause, Play, Square } from 'lucide-react'
 interface ControlsProps {
+  unavailableList?: string[]
   state: string
   label: string
   seconds: number
@@ -8,7 +9,15 @@ interface ControlsProps {
   pause: () => void
   stop: () => void
 }
-export const Controls = ({ state, label, seconds, isDesktop, pause, stop }: ControlsProps) => (
+export const Controls = ({
+  unavailableList = [],
+  state,
+  label,
+  seconds,
+  isDesktop,
+  pause,
+  stop,
+}: ControlsProps) => (
   <div className="recording">
     <div className="row center">
       <span className={'dot ' + state} />
@@ -17,7 +26,7 @@ export const Controls = ({ state, label, seconds, isDesktop, pause, stop }: Cont
     <div className="clock">{time(seconds)}</div>
     <p>{label}</p>
     <div className="row center">
-      <button onClick={pause}>
+      <button className="recorder-pause-button" onClick={pause}>
         {state === 'paused' ? (
           <>
             <Play /> Resume
@@ -28,10 +37,15 @@ export const Controls = ({ state, label, seconds, isDesktop, pause, stop }: Cont
           </>
         )}
       </button>
-      <button className="primary" onClick={stop}>
+      <button className="recorder-stop-button primary" onClick={stop}>
         <Square fill="currentColor" /> Stop & share
       </button>
     </div>
-    {isDesktop && <small>Ctrl / ⌘ + Shift + P to pause, S to stop</small>}
+    {isDesktop && unavailableList.length > 0 && (
+      <small>
+        Unavailable shortcuts · {unavailableList.join(', ')}. Use the controls here or in the tray.
+      </small>
+    )}
+    {isDesktop && !unavailableList.length && <small>Ctrl / ⌘ + Shift + P to pause, S to stop</small>}
   </div>
 )

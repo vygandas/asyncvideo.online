@@ -2,7 +2,6 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 
 export const oauthFixture = async (email: string) => {
   const { privateKey, publicKey } = await generateKeyPair('ES256')
@@ -10,7 +9,9 @@ export const oauthFixture = async (email: string) => {
   const provider = createServer((_, res) => res.end(JSON.stringify({ keys: [jwk] })))
   provider.listen(0, '127.0.0.1')
   await once(provider, 'listening')
-  const issuer = 'http://127.0.0.1:' + (provider.address() as AddressInfo).port
+  const address = provider.address()
+  if (!address || typeof address === 'string') throw Error('No OAuth test port')
+  const issuer = 'http://127.0.0.1:' + address.port
   return {
     env: {
       MCP_ISSUER: issuer,

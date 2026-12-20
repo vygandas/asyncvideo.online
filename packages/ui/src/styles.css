@@ -1113,3 +1113,60 @@ dialog::backdrop {
     background: #ffe5dc;
   }
 }
+
+.preferences-button {
+  position: relative;
+}
+.preferences-warning {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.shortcut-row {
+  margin: 9px 0 6px;
+}
+.shortcut-input-wrapper {
+  position: relative;
+}
+.shortcut-input-wrapper svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.shortcut-input-wrapper .shortcut-input:not([type='checkbox']) {
+  padding-left: 40px;
+  cursor: pointer;
+  caret-color: transparent;
+  font-weight: 550;
+}
+.preferences-tray small {
+  margin: 6px 0 0 26px;
+}
+.preferences-keys {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.preferences-keys kbd {
+  font:
+    500 12px 'Inter Variable',
+    sans-serif;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--wash);
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

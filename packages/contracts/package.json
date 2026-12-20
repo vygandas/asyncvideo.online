@@ -3,9 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./schemas": "./src/schemas.ts",
-    "./request.dto": "./src/request.dto.ts"
+    "./*": "./src/*.ts"
   },
   "dependencies": {
     "class-validator": "^0.15.1",

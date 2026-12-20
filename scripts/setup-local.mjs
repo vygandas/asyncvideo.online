@@ -5,12 +5,14 @@ const db = generate(),
   password = generate()
 await writeFile(
   '.env',
-  `POSTGRES_PASSWORD=${db}
-DATABASE_URL=postgres://asyncvideo:${db}@127.0.0.1:15438/asyncvideo
-PUBLIC_URL=http://localhost:3080
-ADMIN_EMAIL=admin@example.test
-ADMIN_PASSWORD=${password}
-`,
+  [
+    'POSTGRES_PASSWORD=' + db,
+    'DATABASE_URL=postgres://asyncvideo:' + db + '@127.0.0.1:15438/asyncvideo',
+    'PUBLIC_URL=http://localhost:3080',
+    'ADMIN_EMAIL=admin@example.test',
+    'ADMIN_PASSWORD=' + password,
+    '',
+  ].join('\n'),
   { flag: 'wx', mode: 0o600 },
 )
 console.log(

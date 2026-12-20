@@ -1,35 +1,47 @@
 import { z } from 'zod'
-export const id = (value: unknown) => z.uuid().parse(value)
-export const label = z.string().trim().min(1).max(150)
-export const account = z.object({
-  email: z.email().max(254).toLowerCase(),
-  password: z.string().min(12).max(256),
-})
-export const login = account.extend({ password: z.string().max(256) })
-export const upload = z.object({
-  id: z.uuid(),
-  owner: z.uuid().optional(),
-  title: label,
-  size: z.number().int().positive(),
-})
+import {
+  brandFields,
+  email,
+  field,
+  name,
+  owner,
+  passwordField,
+  size,
+  title,
+  uuid,
+} from './fields.schema.ts'
+export const id = (value: unknown) => uuid.parse(value)
+export const account = z.object({ email, password: passwordField(12) })
+export const login = account.extend({ password: passwordField(1) })
+export const upload = z.object({ id: uuid, owner, title, size })
 export const editVideo = z.union([
-  z.object({ title: label }).strict(),
-  z.object({ access: z.enum(['unlisted', 'private']) }).strict(),
-  z.object({ access: z.literal('password'), password: z.string().min(8).max(256) }).strict(),
+  z.strictObject({ title }),
+  z.strictObject({
+    access: field(
+      z.enum(['unlisted', 'private']),
+      'Access',
+      'Use a fresh link or restrict to the owner.',
+      'private',
+    ),
+  }),
+  z.strictObject({
+    access: field(z.literal('password'), 'Access', 'Require a password.', 'password'),
+    password: passwordField(8),
+  }),
 ])
-export const createKey = z.object({ owner: z.uuid().optional(), name: label })
-export const branding = z.object({
-  name: label.max(48),
-  logo: z
-    .string()
-    .max(350000)
-    .regex(/^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*)?$/),
-})
+export const createKey = z.object({ owner, name })
+export const branding = z.object(brandFields)
 export const playback = z.object({
-  session: z.uuid(),
-  seconds: z.number().int().nonnegative().max(86400),
+  session: field(
+    uuid,
+    'Session',
+    'A fresh UUID for each play session.',
+    '04b4d004-22b3-467d-8be3-f595fd96e458',
+  ),
+  seconds: field(
+    z.number().int().nonnegative().max(86400),
+    'Seconds',
+    'Cumulative seconds played in this session.',
+    10,
+  ),
 })
-export type UploadRequest = z.infer<typeof upload>
-export type VideoChange = z.infer<typeof editVideo>
-export type LoginRequest = z.infer<typeof login>
-export type KeyRequest = z.infer<typeof createKey>

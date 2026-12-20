@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { report } from './report.ts'
 import pg from 'pg'
 import { z } from 'zod'
 
@@ -11,7 +12,7 @@ export const settings = z
   .parse(process.env)
 
 export const db = new pg.Pool({ connectionString: settings.DATABASE_URL, max: 12 })
-db.on('error', (error) => console.error('Database connection lost', error.message))
+db.on('error', (error) => report('Database connection lost', error))
 
 export const transaction = async <T>(work: (client: pg.PoolClient) => Promise<T>) => {
   const client = await db.connect()

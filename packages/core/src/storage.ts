@@ -2,6 +2,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   ListObjectsV2Command,
+  NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
@@ -9,8 +10,10 @@ import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import type { Readable } from 'node:stream'
+import { Readable } from 'node:stream'
 
+export const isMissingObject = (error: unknown) =>
+  error instanceof NoSuchKey || (error instanceof Error && 'code' in error && error.code === 'ENOENT')
 const Bucket = process.env.S3_BUCKET
 const s3 = Bucket
   ? new S3Client({
@@ -40,7 +43,8 @@ export const put = async (key: string, body: Buffer) => {
 export const read = async (key: string): Promise<Readable> => {
   if (!s3) return createReadStream(resolve(root, key))
   const response = await s3.send(new GetObjectCommand({ Bucket, Key: folder + key }))
-  return response.Body as Readable
+  if (!(response.Body instanceof Readable)) throw new Error('Empty object store response')
+  return response.Body
 }
 export const purge = async (directory: string) => {
   if (!s3) return rm(resolve(root, directory), { recursive: true, force: true })

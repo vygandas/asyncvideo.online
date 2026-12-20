@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from '@asyncvideo/contracts'
+import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { execFile } from 'node:child_process'
 import { appendFile, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

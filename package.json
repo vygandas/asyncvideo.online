@@ -24,8 +24,17 @@
     "test:s3": "sh scripts/test-s3.sh",
     "storybook": "pnpm --filter @asyncvideo/ui storybook",
     "storybook:build": "pnpm --filter @asyncvideo/ui storybook:build",
-    "format": "prettier --write \"apps/**/src/**/*.{ts,tsx,cjs}\" \"packages/**/src/**/*.{ts,tsx,css}\" scripts tests",
-    "test:compose": "node --env-file=.env scripts/smoke.mjs"
+    "format": "prettier --write \"apps/**/*.{ts,tsx,cjs,mjs,css,html,json}\" \"packages/**/*.{ts,tsx,cjs,mjs,css,json}\" \".railway/*.{ts,json}\" \"scripts/*.mjs\" \"tests/*.ts\" \"*.json\" \".github/workflows/*.yml\"",
+    "test:compose": "node --env-file=.env scripts/smoke.mjs",
+    "test:launcher": "sh scripts/virtual-display.sh node --import tsx --test tests/linux-shortcut.ts",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,cjs,mjs,css,html,json}\" \"packages/**/*.{ts,tsx,cjs,mjs,css,json}\" \".railway/*.{ts,json}\" \"scripts/*.mjs\" \"tests/*.ts\" \"*.json\" \".github/workflows/*.yml\"",
+    "lint": "oxlint --deny-warnings apps packages scripts tests .railway",
+    "conventions": "node scripts/conventions.mjs",
+    "check": "pnpm format:check && pnpm lint && pnpm conventions && pnpm typecheck && pnpm knip && pnpm test",
+    "verify": "pnpm check && pnpm storybook:build && pnpm build && pnpm test:browser && pnpm test:s3",
+    "verify:linux": "pnpm verify && pnpm dist:desktop && pnpm test:desktop && pnpm test:launcher && pnpm test:native",
+    "hooks:install": "git config --local core.hooksPath .githooks",
+    "test:native": "RUN_NATIVE=1 sh scripts/virtual-display.sh pnpm test:integration"
   },
   "devDependencies": {
     "@asyncvideo/contracts": "workspace:*",
@@ -34,6 +43,7 @@
     "concurrently": "^9.2.1",
     "jose": "^6.3.1",
     "knip": "^6.57.0",
+    "oxlint": "^1.98.0",
     "playwright": "1.66.0",
     "prettier": "^3.6.2",
     "tsx": "^4.20.6",

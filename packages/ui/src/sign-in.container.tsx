@@ -1,9 +1,11 @@
-import { api, desktop, message } from '@asyncvideo/api-client'
+import { desktop } from '@asyncvideo/api-client/desktop'
+import { api, message } from '@asyncvideo/api-client'
 
-import type { Brand } from '@asyncvideo/contracts'
+import type { Brand } from '@asyncvideo/contracts/brand.model'
 import { ArrowRight, Eye, EyeOff, Server } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Landscape } from './landscape.atom'
+import { RecorderPreferences } from './preferences.container'
 import { Logo } from './logo.atom'
 import { SourceLink } from './source-link.atom'
 
@@ -18,12 +20,16 @@ export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
   const [isBusy, setBusy] = useState(false)
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const data = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
+    const data = new FormData(event.currentTarget)
     setBusy(true)
     setError('')
     try {
-      if (desktop) await desktop.connect(data.server.trim().replace(/\/$/, ''), data.password.trim())
-      if (!desktop) await api('/login', 'POST', data)
+      if (desktop)
+        await desktop.connect(
+          String(data.get('server')).trim().replace(/\/$/, ''),
+          String(data.get('password')).trim(),
+        )
+      if (!desktop) await api('/login', 'POST', Object.fromEntries(data))
       await done()
     } catch (e) {
       setError(message(e))
@@ -34,7 +40,10 @@ export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
   return (
     <div className={'signin ' + (desktop ? 'device' : '')}>
       <div className="signLeft">
-        <Logo brand={brand} />
+        <div className="row spread">
+          <Logo brand={brand} />
+          {desktop && <RecorderPreferences />}
+        </div>
         <form onSubmit={submit} className="signForm stack">
           <div>
             <h1>{desktop ? 'Connect your server' : 'Welcome back'}</h1>
@@ -47,12 +56,19 @@ export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
           {desktop ? (
             <label>
               Server URL
-              <input type="url" name="server" placeholder="https://video.example.com" required />
+              <input
+                className="server-url-input"
+                type="url"
+                name="server"
+                placeholder="https://video.example.com"
+                required
+              />
             </label>
           ) : (
             <label>
               Email address
               <input
+                className="sign-in-email-input"
                 name="email"
                 placeholder="you@company.com"
                 type="email"
@@ -65,6 +81,7 @@ export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
             {desktop ? 'API key' : 'Password'}
             <div className="pass">
               <input
+                className="sign-in-secret-input"
                 name="password"
                 type={isVisible ? 'text' : 'password'}
                 placeholder={desktop ? 'av_…' : 'Enter your password'}
@@ -73,7 +90,7 @@ export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
               />
               <button
                 type="button"
-                className="icon"
+                className="secret-visibility-button icon"
                 aria-label={isVisible ? 'Hide password' : 'Show password'}
                 onClick={() => show(!isVisible)}
               >
@@ -82,7 +99,7 @@ export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
             </div>
           </label>
           {error && <p role="alert">{error}</p>}
-          <button className="primary large" disabled={isBusy}>
+          <button className="sign-in-button primary large" disabled={isBusy}>
             {isBusy ? 'Connecting…' : desktop ? 'Connect' : 'Sign in'}
             <ArrowRight />
           </button>

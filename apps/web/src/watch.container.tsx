@@ -1,6 +1,8 @@
 import { ApiError, api } from '@asyncvideo/api-client'
 import { date, time } from '@asyncvideo/api-client/format'
-import type { Brand, Playback } from '@asyncvideo/contracts'
+import { usePlayback } from './playback.hook'
+import { brandSchema, type Brand } from '@asyncvideo/contracts/brand.model'
+import { playbackSchema, type Playback } from '@asyncvideo/contracts/playback.model'
 import { Logo } from '@asyncvideo/ui/logo.atom'
 import { SourceLink } from '@asyncvideo/ui/source-link.atom'
 import { LockKeyhole, VideoOff } from 'lucide-react'
@@ -10,7 +12,8 @@ const Watch = () => {
   const token = location.pathname.split('/')[2]
   const [brand, setBrand] = useState<Brand>()
   useEffect(() => {
-    void api<Brand>('/brand')
+    void api('/brand')
+      .then((data) => brandSchema.parse(data))
       .then(setBrand)
       .catch(() => setBrand({ name: 'Asyncvideo', logo: '', source: '' }))
   }, [])
@@ -19,90 +22,38 @@ const Watch = () => {
   const [error, setError] = useState('')
   const [isLocked, setLocked] = useState(false)
   const player = useRef<HTMLVideoElement>(null)
-  const load = async (password?: string) => {
+  const display = (data: Playback) => {
+    setVideo(data)
+    setLocked(false)
+    setError('')
+    document.title = data.title
+  }
+  const onFailure = (e: unknown, isRetry = false) => {
+    if (e instanceof ApiError && e.status === 401) {
+      setLocked(true)
+      if (isRetry) setError('Incorrect password')
+      return
+    }
+    setError(
+      e instanceof ApiError && e.status === 404
+        ? 'This video is private or the link has expired.'
+        : 'Could not load this video. Please try again.',
+    )
+  }
+  const load = async (password: string) => {
     try {
-      if (password) await api(root + '/unlock', 'POST', { password })
-      const data = await api<Playback>(root)
-      setVideo(data)
-      setLocked(false)
-      setError('')
-      document.title = data.title
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setLocked(true)
-        if (password) setError('Incorrect password')
-        return
-      }
-      setError('This video is private or the link has expired.')
+      await api(root + '/unlock', 'POST', { password })
+      display(playbackSchema.parse(await api(root)))
+    } catch (error) {
+      onFailure(error, true)
     }
   }
   useEffect(() => {
-    void load()
-  }, [])
-  useEffect(() => {
-    if (!video || !player.current) return
-    const el = player.current
-    const url = '/api' + root + '/index.m3u8'
-    let destroy: (() => void) | undefined
-    let isDisposed = false
-    const failed = () => setError('Playback failed. Refresh to check access.')
-    if (el.canPlayType('application/vnd.apple.mpegurl')) el.src = url
-    if (!el.canPlayType('application/vnd.apple.mpegurl'))
-      void import('hls.js')
-        .then(({ default: Hls }) => {
-          if (isDisposed) return
-          if (!Hls.isSupported()) return failed()
-          const hls = new Hls({ maxBufferLength: 25 })
-          hls.loadSource(url)
-          hls.attachMedia(el)
-          hls.on(Hls.Events.ERROR, (_, data) => {
-            if (data.fatal) failed()
-          })
-          destroy = () => hls.destroy()
-        })
-        .catch(failed)
-    const session = crypto.randomUUID()
-    let isStarted = false,
-      elapsed = 0,
-      previous = 0,
-      lastSent = -1
-    const report = () => {
-      const seconds = Math.min(86400, Math.floor(elapsed))
-      if (!isStarted || seconds === lastSent) return
-      lastSent = seconds
-      void fetch('/api' + root + '/play', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        keepalive: true,
-        body: JSON.stringify({ session, seconds }),
-      }).catch(() => {
-        lastSent = -1
-      })
-    }
-    el.onplaying = () => {
-      isStarted = true
-      previous = el.currentTime
-      report()
-    }
-    el.ontimeupdate = () => {
-      const change = el.currentTime - previous
-      previous = el.currentTime
-      if (!el.seeking && change > 0 && change < 3) elapsed += change
-      if (elapsed - lastSent >= 5) report()
-    }
-    el.onseeked = () => {
-      previous = el.currentTime
-    }
-    el.onpause = report
-    el.onended = report
-    el.onerror = failed
-    window.addEventListener('pagehide', report)
-    return () => {
-      isDisposed = true
-      window.removeEventListener('pagehide', report)
-      destroy?.()
-    }
-  }, [video])
+    void api(root)
+      .then((data) => display(playbackSchema.parse(data)))
+      .catch(onFailure)
+  }, [root])
+  usePlayback(root, player, video, setError)
   return (
     <div className="watch">
       <header className="row spread">
@@ -124,6 +75,7 @@ const Watch = () => {
               </p>
             </div>
             <select
+              className="playback-speed-select"
               aria-label="Playback speed"
               defaultValue="1"
               onChange={(e) => {
@@ -149,9 +101,15 @@ const Watch = () => {
         >
           <LockKeyhole />
           <h2>Enter the video password</h2>
-          <input placeholder="Password" required type="password" name="password" />
+          <input
+            className="playback-password-input"
+            placeholder="Password"
+            required
+            type="password"
+            name="password"
+          />
           {error && <p role="alert">{error}</p>}
-          <button className="primary">Watch video</button>
+          <button className="playback-unlock-button primary">Watch video</button>
         </form>
       ) : error ? (
         <div className="gate stack">

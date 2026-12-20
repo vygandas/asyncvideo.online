@@ -1,20 +1,26 @@
-import { desktop, message, type Source } from '@asyncvideo/api-client'
+import { listMicrophones } from './microphone.util'
+import { type Source } from '@asyncvideo/api-client/source.interface'
+import { desktop } from '@asyncvideo/api-client/desktop'
+import { message } from '@asyncvideo/api-client'
 import { useEffect, useRef, useState } from 'react'
 
 export interface RecorderProps {
-  whisper: boolean
-  save: (blob: Blob, title: string, transcribe: boolean) => Promise<void>
+  isWhisperAvailable: boolean
+  save: (blob: Blob, title: string, isTranscribing: boolean) => Promise<void>
   onBusy: (isActive: boolean) => void
 }
-export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
+export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps) => {
   const [title, setTitle] = useState('')
   const [mic, setMic] = useState(localStorage.getItem('microphone') || 'default')
   const [isClean, setClean] = useState(localStorage.getItem('clean') !== 'false')
   const [quality, setQuality] = useState(localStorage.getItem('quality') || '4')
-  const [transcribe, setTranscribe] = useState(localStorage.getItem('speech') === 'true' && whisper)
+  const [isTranscribing, setTranscribe] = useState(
+    localStorage.getItem('speech') === 'true' && isWhisperAvailable,
+  )
   const [deviceList, setDevices] = useState<MediaDeviceInfo[]>([])
   const [sourceList, setSources] = useState<Source[]>([])
   const [state, setState] = useState<'idle' | 'picking' | 'recording' | 'paused' | 'saving'>('idle')
+  const [unavailableList, setUnavailable] = useState<string[]>([])
   const [label, setLabel] = useState('')
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
@@ -36,13 +42,6 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
     audio.current = null
     if (meter.current) meter.current.style.width = '0%'
   }
-  const list = async () => {
-    setDevices(
-      (await navigator.mediaDevices.enumerateDevices()).filter(
-        (d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default',
-      ),
-    )
-  }
   const checkMic = async () => {
     setError('')
     stopTest()
@@ -53,15 +52,15 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
         return
       }
       checking.current = stream
-      await list()
+      setDevices(await listMicrophones())
       const context = (audio.current = new AudioContext())
       const analyser = context.createAnalyser()
       context.createMediaStreamSource(stream).connect(analyser)
-      const values = new Uint8Array(analyser.frequencyBinCount)
+      const frequencyList = new Uint8Array(analyser.frequencyBinCount)
       const tick = () => {
         if (!meter.current || checking.current !== stream) return
-        analyser.getByteFrequencyData(values)
-        meter.current.style.width = Math.max(...values) / 2.55 + '%'
+        analyser.getByteFrequencyData(frequencyList)
+        meter.current.style.width = Math.max(...frequencyList) / 2.55 + '%'
         requestAnimationFrame(tick)
       }
       tick()
@@ -73,15 +72,23 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
       setError('Allow microphone access or choose No microphone.')
     }
   }
+  const notifyDesktop = (next: 'idle' | 'recording' | 'paused') => {
+    void desktop
+      ?.recording(next)
+      .then(setUnavailable)
+      .catch(() => setUnavailable(['pause', 'stop']))
+  }
   const pause = () => {
     const current = recorder.current
     if (current?.state === 'recording') {
       current.pause()
+      notifyDesktop('paused')
       setState('paused')
       return
     }
     if (current?.state === 'paused') {
       current.resume()
+      notifyDesktop('recording')
       setState('recording')
     }
   }
@@ -89,11 +96,15 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
     const current = recorder.current
     if (current && current.state !== 'inactive') current.stop()
   }
+
   useEffect(() => {
-    void list().catch(() =>
-      setError('Microphones unavailable. Select No microphone to record silently.'),
-    )
-    const remove = desktop?.onShortcut((command) => (command === 'pause' ? pause() : stop()))
+    void listMicrophones()
+      .then(setDevices)
+      .catch(() => setError('Microphones unavailable. Select No microphone to record silently.'))
+    const remove = desktop?.onShortcut((command) => {
+      if (command === 'pause') pause()
+      if (command === 'stop') stop()
+    })
     return () => {
       remove?.()
       stopTest()
@@ -156,12 +167,16 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
         trackList.forEach((t) => t.stop())
         try {
           const name = title.trim() || 'Recording · ' + new Date().toLocaleString()
-          await save(new Blob(chunkList, { type: current.mimeType }), name, mic !== 'off' && transcribe)
+          await save(
+            new Blob(chunkList, { type: current.mimeType }),
+            name,
+            mic !== 'off' && isTranscribing,
+          )
           setTitle('')
         } catch (e) {
           setError(message(e))
         } finally {
-          void desktop?.recording(false)
+          notifyDesktop('idle')
           onBusy(false)
           setState('idle')
         }
@@ -170,7 +185,7 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
       current.start(1000)
       setLabel(source?.name || trackList[0].label || 'Shared screen')
       setSeconds(0)
-      void desktop?.recording(true)
+      notifyDesktop('recording')
       setState('recording')
     } catch (e) {
       trackList.forEach((t) => t.stop())
@@ -188,7 +203,7 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
     setClean,
     quality,
     setQuality,
-    transcribe,
+    isTranscribing,
     setTranscribe,
     deviceList,
     sourceList,
@@ -196,6 +211,7 @@ export const useRecorder = ({ whisper, save, onBusy }: RecorderProps) => {
     state,
     setState,
     label,
+    unavailableList,
     seconds,
     error,
     meter,

@@ -1,5 +1,5 @@
 import { time } from '@asyncvideo/api-client/format'
-import type { Video } from '@asyncvideo/contracts'
+import type { Video } from '@asyncvideo/contracts/video.model'
 
 interface AnalyticsProps {
   videoList: Video[]

@@ -25,6 +25,13 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     ports: ["127.0.0.1:3080:3080"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3080/health').then(response => process.exit(response.ok ? 0 : 1))"]
+      interval: 10s
+      timeout: 4s
+      start_period: 30s
+      start_interval: 2s
+      retries: 5
     volumes: ["media:/data"]
     init: true
     restart: unless-stopped

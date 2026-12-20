@@ -1,3 +1,4 @@
+import { report } from '@asyncvideo/core/report'
 import { db } from '@asyncvideo/core'
 import { InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js'
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js'
@@ -6,7 +7,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Express } from 'express'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { z } from 'zod'
-import { origin } from './auth.ts'
+import { origin } from './auth.service.ts'
 
 const scope = 'videos:read'
 const issuerEndpoint = (value: unknown) => {
@@ -43,7 +44,8 @@ export const mountMcp = (server: Express) => {
           audience: resource.href,
           algorithms: ['RS256', 'ES256'],
           requiredClaims: ['exp', 'sub', 'scope'],
-        }).catch(() => {
+        }).catch((error: unknown) => {
+          if (error instanceof TypeError) report('OAuth provider unavailable', error)
           throw new InvalidTokenError('Invalid access token')
         })
         if (!payload.sub || !Object.hasOwn(accounts, payload.sub) || typeof payload.scope !== 'string')
@@ -79,11 +81,11 @@ export const mountMcp = (server: Express) => {
         annotations: { readOnlyHint: true },
       },
       async ({ limit }) => {
-        const { rows } = await db.query(
+        const { rows: videoList } = await db.query(
           'SELECT id,title,status,duration,access,created FROM videos WHERE owner=$1 AND NOT deleted ORDER BY created DESC LIMIT $2',
           [owner, limit],
         )
-        return { content: [{ type: 'text', text: JSON.stringify(rows) }] }
+        return { content: [{ type: 'text', text: JSON.stringify(videoList) }] }
       },
     )
     mcp.registerTool(

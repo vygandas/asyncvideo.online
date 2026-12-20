@@ -1,8 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron')
 const invoke =
   (name) =>
-  (...args) =>
-    ipcRenderer.invoke(name, ...args)
+  (...argumentList) =>
+    ipcRenderer.invoke(name, ...argumentList)
 contextBridge.exposeInMainWorld('recorder', {
   state: invoke('state'),
   connect: invoke('connect'),
@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('recorder', {
   request: invoke('request'),
   copy: invoke('copy'),
   open: invoke('open'),
+  preferences: invoke('preferences'),
+  configure: invoke('configure'),
   recording: invoke('recording'),
   transcribe: invoke('transcribe'),
   sources: invoke('sources'),

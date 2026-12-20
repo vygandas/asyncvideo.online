@@ -1,6 +1,9 @@
-import { api, desktop, message, type Connection } from '@asyncvideo/api-client'
+import { type Connection } from '@asyncvideo/api-client/connection.interface'
+import { desktop } from '@asyncvideo/api-client/desktop'
+import { api, message } from '@asyncvideo/api-client'
 
-import type { User } from '@asyncvideo/contracts'
+import { readSession } from '@asyncvideo/api-client/session'
+import { type User } from '@asyncvideo/contracts/user.model'
 import { useEffect, useState } from 'react'
 import { Library } from './library.container'
 import { SignIn } from './sign-in.container'
@@ -15,25 +18,19 @@ const App = () => {
   )
   const [connection, setConnection] = useState<Connection>({
     server: location.origin,
-    persistent: true,
-    whisper: false,
+    isPersistent: true,
+    isWhisperAvailable: false,
   })
   const [user, setUser] = useState<User>()
   const [isLoading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const load = async () => {
-    if (desktop) {
-      const state = await desktop.state()
-      setConnection(state)
-      if (!state.server) return
-    }
-    const current = desktop
-      ? await api<User>('/me')
-      : (await api<{ user: User | null }>('/session')).user
-    setUser(current ?? undefined)
+  const acceptSession = ({ connection, user }: Awaited<ReturnType<typeof readSession>>) => {
+    if (connection) setConnection(connection)
+    setUser(user ?? undefined)
   }
   useEffect(() => {
-    void load()
+    void readSession()
+      .then(acceptSession)
       .catch((e) => {
         if (desktop || e.status !== 401) setError(message(e))
       })
@@ -63,7 +60,7 @@ const App = () => {
       logout={logout}
     />
   ) : (
-    <SignIn done={load} brand={brand} error={error} />
+    <SignIn done={() => readSession().then(acceptSession)} brand={brand} error={error} />
   )
 }
 export default App

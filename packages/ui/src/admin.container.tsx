@@ -1,6 +1,8 @@
 import { api, copy, message } from '@asyncvideo/api-client'
+import { issuedKeySchema } from '@asyncvideo/contracts/response.schema'
 import { date } from '@asyncvideo/api-client/format'
-import type { Device, User } from '@asyncvideo/contracts'
+import type { Device } from '@asyncvideo/contracts/device.model'
+import type { User } from '@asyncvideo/contracts/user.model'
 import { Ban, Check, Copy, KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Modal } from './modal.molecule'
@@ -35,7 +37,7 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget))
     try {
-      if (isKeyPage) setSecret((await api<{ key: string }>('/keys', 'POST', data)).key)
+      if (isKeyPage) setSecret(issuedKeySchema.parse(await api('/keys', 'POST', data)).key)
       if (!isKeyPage) {
         await api('/users', 'POST', data)
         close()
@@ -76,7 +78,7 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
             ? 'Connect a recorder using a separate key for each device.'
             : 'Manage who can record and share videos.'}
         </p>
-        <button className="primary" onClick={() => setShow(true)}>
+        <button className="admin-add-button primary" onClick={() => setShow(true)}>
           <Plus />
           {isKeyPage ? 'Create API key' : 'Add user'}
         </button>
@@ -93,7 +95,7 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
                     {device.email} · {date(device.created)}
                   </small>
                 </div>
-                <button onClick={() => revoke(device)}>
+                <button className="key-revoke-button" onClick={() => revoke(device)}>
                   <Trash2 />
                   Revoke
                 </button>
@@ -114,7 +116,7 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
                 <small>{member.admin ? 'Administrator' : member.disabled ? 'Disabled' : 'Member'}</small>
               </div>
               {!member.admin && (
-                <button onClick={() => toggle(member)}>
+                <button className="user-status-button" onClick={() => toggle(member)}>
                   {member.disabled ? (
                     <>
                       <Check /> Enable
@@ -137,14 +139,19 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
               <p>Save this key now. You won’t see it again.</p>
               <label>
                 Server URL
-                <input value={location.origin} readOnly />
+                <input className="server-url-input" value={location.origin} readOnly />
               </label>
               <label>
                 API key
-                <input value={secret} readOnly onFocus={(e) => e.target.select()} />
+                <input
+                  className="device-key-input"
+                  value={secret}
+                  readOnly
+                  onFocus={(e) => e.target.select()}
+                />
               </label>
               <button
-                className="primary"
+                className="key-copy-button primary"
                 onClick={() =>
                   void copy(secret)
                     .then(() => {
@@ -164,7 +171,7 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
                 <>
                   <label>
                     Owner
-                    <select name="owner" defaultValue={user.id}>
+                    <select className="key-owner-select" name="owner" defaultValue={user.id}>
                       {userList
                         .filter((u) => !u.disabled)
                         .map((u) => (
@@ -176,18 +183,25 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
                   </label>
                   <label>
                     Device name
-                    <input name="name" required maxLength={150} placeholder="Work laptop" />
+                    <input
+                      className="device-name-input"
+                      name="name"
+                      required
+                      maxLength={150}
+                      placeholder="Work laptop"
+                    />
                   </label>
                 </>
               ) : (
                 <>
                   <label>
                     Email address
-                    <input name="email" type="email" required />
+                    <input className="user-email-input" name="email" type="email" required />
                   </label>
                   <label>
                     Password
                     <input
+                      className="user-password-input"
                       name="password"
                       type="password"
                       minLength={12}
@@ -200,7 +214,9 @@ export const Admin = ({ page, user, notify }: AdminProps) => {
                 </>
               )}
               {error && <p role="alert">{error}</p>}
-              <button className="primary">{isKeyPage ? 'Create key' : 'Create user'}</button>
+              <button className="admin-submit-button primary">
+                {isKeyPage ? 'Create key' : 'Create user'}
+              </button>
             </form>
           )}
         </Modal>

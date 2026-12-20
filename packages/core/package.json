@@ -5,10 +5,13 @@
   "exports": {
     ".": "./src/database.ts",
     "./password": "./src/password.ts",
-    "./storage": "./src/storage.ts"
+    "./storage": "./src/storage.ts",
+    "./report": "./src/report.ts",
+    "./query": "./src/query.util.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1159.0",
+    "@sentry/node": "^11.28.0",
     "pg": "^8.16.3",
     "zod": "^4.1.12"
   },
