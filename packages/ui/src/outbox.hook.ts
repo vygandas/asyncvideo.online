@@ -1,12 +1,13 @@
 import { desktop } from '@asyncvideo/api-client/desktop'
-import { api, ApiError, beginUpload, copy, message, sendPart, watchPath } from '@asyncvideo/api-client'
+import { api, ApiError, copy, message, watchPath } from '@asyncvideo/api-client'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { userSchema } from '@asyncvideo/contracts/user.model'
 import { videoSchema } from '@asyncvideo/contracts/video.model'
 import { openDB } from 'idb'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
-type Pending = { id: string; title: string; blob: Blob; scope: string; isTranscribing: boolean }
+import { fileFormat, uploadRecording, type Pending } from './upload-recording.util'
+import type { RecordedSource } from './recorded-source.interface'
 const local = openDB('asyncvideo', 1, {
   upgrade(db) {
     db.createObjectStore('outbox', { keyPath: 'id' }).createIndex('scope', 'scope')
@@ -45,7 +46,7 @@ export const useOutbox = (
     await (await local).delete('outbox', id)
   }
   const upload = async (job: Pending) => {
-    const { id, blob, title } = job
+    const { id } = job
     if (running.current.has(id) || !mounted.current) return
     running.current.add(id)
     const path = '/videos/' + id
@@ -53,13 +54,13 @@ export const useOutbox = (
     let isRetryable = false
     try {
       if (!navigator.onLine) throw Error('Offline')
-      let video = await beginUpload({ id, title, owner, size: blob.size })
-      for (let offset = video.received; offset < blob.size; offset += CHUNK_SIZE) {
-        if (!mounted.current) return
-        update(id, 'Uploading ' + Math.floor((100 * offset) / blob.size) + '%')
-        const part = await blob.slice(offset, offset + CHUNK_SIZE).arrayBuffer()
-        await sendPart(id, offset, new Uint8Array(part))
-      }
+      let video = await uploadRecording(
+        job,
+        owner,
+        (label) => update(id, label),
+        () => mounted.current,
+      )
+      if (!mounted.current) return
       update(id, 'Processing video…')
       refresh()
       while (mounted.current) {
@@ -124,9 +125,14 @@ export const useOutbox = (
       window.removeEventListener('online', reconnect)
     }
   }, [scope])
-  const enqueue = async (blob: Blob, title: string, isTranscribing = false) => {
+  const enqueue = async (
+    blob: Blob,
+    title: string,
+    isTranscribing = false,
+    originalList: RecordedSource[] = [],
+  ) => {
     if (!blob.size) throw Error('The recording is empty')
-    const job = { id: crypto.randomUUID(), title, blob, scope, isTranscribing }
+    const job = { id: crypto.randomUUID(), title, blob, scope, isTranscribing, originalList }
     try {
       await (await local).put('outbox', job)
       void navigator.storage
@@ -134,6 +140,7 @@ export const useOutbox = (
         .catch(() => notify('The upload is saved locally, but this profile may clear temporary data.'))
     } catch {
       download(job)
+      originalList.forEach((source) => download(job, source))
       throw Error('Local storage is full. A backup download was requested.')
     }
     setPending((itemList) => [job, ...itemList])
@@ -151,10 +158,12 @@ export const useOutbox = (
   return { enqueue, pendingList, progress, retry, remove }
 }
 
-export const download = (job: Pending) => {
+export const download = (job: Pending, source?: RecordedSource) => {
   const anchor = document.createElement('a')
-  anchor.href = URL.createObjectURL(job.blob)
-  anchor.download = job.title + (job.blob.type.includes('mp4') ? '.mp4' : '.webm')
+  anchor.href = URL.createObjectURL(source?.blob ?? job.blob)
+  anchor.download = source
+    ? job.title + '-' + source.kind + '.' + fileFormat(source.blob)
+    : job.title + (job.blob.type.includes('mp4') ? '.mp4' : '.webm')
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(anchor.href), 60000)
 }

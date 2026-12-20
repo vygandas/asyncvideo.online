@@ -45,7 +45,7 @@ export const BrandDto = dto(
 )
 export const UploadDto = dto(
   'Upload',
-  'Start or resume an upload using the original UUID and size in bytes.',
+  'Start or resume using the original UUID, byte size and optional private source manifest.',
   upload,
   { id: 'bf14c2cf-18a3-4f4e-8ec2-4c95460228e9', title: 'Product walkthrough', size: 3024000 },
   videoSchema,

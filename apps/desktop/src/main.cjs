@@ -1,10 +1,11 @@
 const { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, session } = require('electron')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
+const { createCaptureWindow } = require('./capture-window.cjs')
 const { setupPreferences } = require('./preferences.cjs')
 const connect = require('./connection.cjs')
 const index = join(__dirname, '../renderer/index.html')
-let window, selected
+let window, selected, capture
 let sourceList = []
 let isQuitting = false
 
@@ -20,10 +21,11 @@ const trusted = (frame) => {
 
 handle('copy', (text) => clipboard.writeText(text))
 handle('sources', async () => {
-  sourceList = await desktopCapturer.getSources({
+  const choiceList = await desktopCapturer.getSources({
     types: ['screen', 'window'],
     thumbnailSize: { width: 260, height: 160 },
   })
+  sourceList = choiceList.filter((source) => !capture.isRecorder(source))
   return sourceList.map(({ id, name, thumbnail }) => ({ id, name, preview: thumbnail.toDataURL() }))
 })
 ipcMain.on('choose', (event, id) => {
@@ -32,13 +34,7 @@ ipcMain.on('choose', (event, id) => {
 handle('transcribe', require('./speech.cjs'))
 
 const send = (command) => window?.webContents.send('shortcut', command)
-const show = () => {
-  if (!window || window.isDestroyed()) return
-  if (window.isMinimized()) window.restore()
-  window.show()
-  window.focus()
-  send('show')
-}
+const show = () => capture?.request()
 const start = async () => {
   if (!app.requestSingleInstanceLock()) return app.quit()
   app.on('second-instance', show)
@@ -63,6 +59,7 @@ const start = async () => {
       backgroundThrottling: false,
     },
   })
+  capture = createCaptureWindow(window, send)
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   const ses = session.defaultSession
@@ -74,12 +71,19 @@ const start = async () => {
       contents === window.webContents && ['media', 'display-capture'].includes(permission),
   )
   ses.setDisplayMediaRequestHandler((req, done) => {
-    done(trusted(req.frame) && selected ? { video: selected } : null)
+    const source = selected
     sourceList = []
     selected = null
+    if (!trusted(req.frame) || !source || capture.isRecorder(source)) return done(null)
+    void capture.begin(source.id).then(
+      () => done({ video: source, ...(req.audioRequested && { audio: 'loopback' }) }),
+      () => done(null),
+    )
   })
-  const preferences = setupPreferences(handle, show, send)
-  window.on('hide', () => send('hide'))
+  const preferences = setupPreferences(handle, show, send, capture.update)
+  window.on('hide', () => {
+    if (!capture.isConcealed()) send('hide')
+  })
   window.on('close', (event) => {
     if (!isQuitting && preferences.canHide()) {
       event.preventDefault()
@@ -87,6 +91,12 @@ const start = async () => {
       return
     }
     if (!preferences.isBusy()) return
+    if (capture.isConcealed() && !window.isVisible()) {
+      event.preventDefault()
+      isQuitting = false
+      show()
+      return
+    }
     show()
     if (
       dialog.showMessageBoxSync(window, {

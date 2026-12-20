@@ -26,7 +26,7 @@ For an internet-facing deployment, choose an administrative email and a long ran
 | `DATABASE_URL` | Direct PostgreSQL URL used by both processes. LISTEN needs a session connection. Compose derives its internal URL from the generated URL-safe `POSTGRES_PASSWORD`. |
 | `HOST`, `PORT` | API defaults to all IPv4 interfaces on 3080. In Compose keep the internal port at 3080. |
 | `PROXY_HOPS` | Set only when the API can be reached exclusively through a known number of trusted forwarding proxies. |
-| `MAX_UPLOAD_MB`, `USER_QUOTA_MB` | Maximum per upload and per user in MiB. Defaults are 2048 and 20480. Quota reserves declared source bytes including unfinished uploads. Actual disk use varies with encoding. |
+| `MAX_UPLOAD_MB`, `USER_QUOTA_MB` | Maximum per file and per user in MiB. Defaults are 2048 and 20480. Quota reserves the combined upload plus every optional source, including unfinished uploads. Actual disk use varies with encoding. |
 | `SENTRY_DSN` | Optional error intake controlled by the operator. The API and worker send a fixed operation description, error category and reporting stack. No DSN is configured by default. Keep the DSN server-side. |
 | `SOURCE_URL` | Accessible URL of the corresponding source. Shown on the sign-in, library and watch pages. |
 
@@ -66,5 +66,7 @@ curl -fsS http://localhost:3080/health
 ```
 
 Each worker processes one video at a time. Budget CPU, RAM and temporary disk for each concurrent input plus its encoded output. Use container resource limits suited to your host. PostgreSQL also stores passwords as salted hashes, device key digests, analytics and captions. Back up PostgreSQL and media together, test restoring a separate instance and protect the backups as private data. A health check covers the API and database. Verify uploads separately after changing bucket credentials or worker limits.
+
+Upgrade the API and workers together before using **Keep separate sources**. Startup applies the schema migration. Existing videos have no separate files. Private originals live under the recording's `originals/` prefix in the same private volume or bucket as playback media. Include those objects in backups and avoid lifecycle rules that would remove them while a video is still in use. The worker removes only the combined input after successful processing. A full camera frame can show more than the watch page. Restrict storage access accordingly.
 
 A failed encode keeps its input for retry or deletion. Deleting a recording removes access immediately and schedules storage cleanup. Interrupted workers release their jobs after lease expiration. Disabling a user removes credentials and hides their shares. Re-enabling restores their existing links. Revoke a link permanently by changing access. Previously downloaded or buffered bytes cannot be recalled.

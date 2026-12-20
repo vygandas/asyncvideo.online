@@ -47,13 +47,38 @@ Wayland uses the desktop shortcut portal. A compositor may require permission or
 
 Screen and microphone access are granted by the operating system. On macOS, check Privacy & Security settings and relaunch after changing permissions. On Linux Wayland, a working PipeWire and desktop portal setup is needed. A system picker may offer only the source chosen through the portal. On Windows check microphone privacy settings. The packaged builds are unsigned during development.
 
+## Keep the recorder out of the picture
+
+The desktop picker leaves out the recorder window. When you select an entire screen, the app hides before capture begins. This also applies to portal selections on Wayland, where the system may manage the picker. Use the tray or the pause and stop shortcuts while the recorder is hidden. You can also launch Asyncvideo again to bring it back.
+
+Opening the hidden recorder pauses all inputs before the controls appear. Adjust the camera circle there, then choose **Resume** to hide the window and continue. Stopping brings back the library. You can keep using the live controls while capturing a separate application window.
+
+In a browser, choose another tab or window. The recorder [requests that the current tab be excluded](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia) on supporting browsers. When the browser identifies a full monitor, a three-second countdown gives you time to switch away or minimize the recorder. Everything visible on that monitor can appear in both the shared video and the separate screen file, including the recorder if you bring it back. Use the browser's stop-sharing control to finish without returning to the recorder.
+
 ## Camera circle
 
 In the desktop recorder or the browser's **New recording** dialog, the camera starts off. Select **Default camera** or a named webcam and allow camera access. The device list may show more names after you grant permission. On macOS, check **Privacy & Security → Camera** if access was denied.
 
-Drag the circle on the placement guide or focus it and use the arrow keys. Hold Shift for larger steps. **Circle size** controls the diameter as a percentage of the shorter edge of the recording. After choosing a screen or window, use the same controls on the live preview, including while paused. Keep the recorder out of the selected window or hide it in the tray during full-screen capture to avoid recording the preview itself.
+Drag the circle on the placement guide or focus it and use the arrow keys. Hold Shift for larger steps. **Circle size** controls the diameter as a percentage of the shorter edge of the recording. After choosing a source, use the same controls on the live preview, including while paused. On desktop, reopen the hidden recorder to adjust the camera during a full-screen capture.
 
 The recorder combines the camera and screen locally before upload. Viewers see the circle as part of the video. You cannot remove it from an existing recording. Select **Camera off** before recording to share only the screen. The camera is released on stop, when leaving setup, or when hiding the idle recorder in the tray. Hiding an active recording keeps the camera connected.
+
+## Keeping separate sources
+
+Leave **Keep separate sources** off to upload one combined recording. Turn it on before capture to keep private, editable inputs on the same server as the shared video. The preference is saved for this server and account on this device. The setting does not activate the camera, microphone or desktop sound. You choose those separately.
+
+| Active input | File you can download |
+| --- | --- |
+| Screen or window | Screen video before the camera overlay, with no audio |
+| Camera | Full webcam frame before cropping, resizing or positioning |
+| Microphone | Mic audio alone, with the recorder's noise suppression, gain control and echo cancellation turned off |
+| Desktop audio | Shared sound alone, without the microphone mixed in |
+
+**Desktop audio** starts off for each recording. In Electron, system sound can include other apps and notifications even when you select one window. In the [browser share picker](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia), enable audio for a supported tab or screen. A tab may supply only its own sound. If the picker returns no audio track, choose another source or turn off **Desktop audio** to continue. Check [macOS permissions](https://www.electronjs.org/docs/latest/api/desktop-capturer#macos-versions-142-or-higher) and test a short clip first. Headphones help prevent the microphone from picking up speaker sound.
+
+All active tracks start, pause, resume and stop together. They use independent encoders, so check alignment in your editor. The original files preserve what the recorder encoded without server transcoding. Video is compressed at the selected quality. Audio uses PCM in WebM when the device supports it and otherwise uses an available browser audio codec. If your editor needs WAV, run `ffmpeg -i microphone.webm microphone.wav` with your downloaded file name.
+
+Separate files use extra processing power, local storage, bandwidth and server quota. **Stop & share** queues all files locally before upload. If an upload pauses, use the backup buttons to save a copy or reconnect with the same account to resume. After upload, open **My videos → Manage video → Original files**. Only the owner can download through the app, including from devices with that account's API keys. Deleting the video deletes its sources too. Recordings made with the setting off cannot recover hidden screen pixels or the full camera frame.
 
 ## Optional local captions
 
@@ -63,8 +88,8 @@ Install FFmpeg and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with t
 WHISPER_MODEL=/absolute/path/ggml-base.bin pnpm desktop
 ```
 
-On Windows PowerShell, set `$env:WHISPER_MODEL` before launch. Enable **Local captions** in the recorder and use a microphone. Once the recording is playable the desktop app extracts 16 kHz mono audio in a temporary directory, runs the local model, and sends WebVTT subtitles to the same server. No audio is sent to an AI service. Keep the recorder open until captions finish, then reload the watch page. Caption generation is best-effort. The link still works if transcription fails or the app closes.
+On Windows PowerShell, set `$env:WHISPER_MODEL` before launch. Enable **Local captions** in the recorder and use a microphone. Once the recording is playable the desktop app extracts 16 kHz mono audio from the combined recording, including any desktop sound. It runs the model locally in a temporary directory and sends WebVTT subtitles to the same server. No audio is sent to an AI service. Keep the recorder open until captions finish, then reload the watch page. Caption generation is best-effort. The link still works if transcription fails or the app closes.
 
 ## Native release checks
 
-For each platform, select a real window with moving text and narrate it. Check microphone levels, pause and resume, stop via shortcut, disconnect and reconnect during an upload, and verify clipboard delivery. Watch on a signed-out phone. Check speech synchronization, seeking, captions, fullscreen and readability. Replace the link and verify the old playlist and segments stop working. Test locked and private videos with a separate browser profile. These checks complement the synthetic capture tests.
+For each platform, select a real window with moving text and narrate it. Check microphone levels, pause and resume, stop via shortcut, disconnect and reconnect during an upload, and verify clipboard delivery. Watch on a signed-out phone. Check speech synchronization, seeking, captions, fullscreen and readability. Replace the link and verify the old playlist and segments stop working. Test locked and private videos with a separate browser profile. Then enable both source retention and desktop audio. Play a recognizable sound, speak into the microphone and verify that each private file contains the expected input. Check that the signed-out watch page exposes only the combined recording.

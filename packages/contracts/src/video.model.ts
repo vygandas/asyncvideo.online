@@ -1,3 +1,4 @@
+import { originals } from './original.model.ts'
 import { z } from 'zod'
 import { field, uuid, size } from './fields.schema.ts'
 import { playbackSchema } from './playback.model.ts'
@@ -21,6 +22,7 @@ export const videoSchema = z
     ),
     size,
     received: receivedBytes,
+    originalList: originals.optional(),
     views: field(z.number().int().nonnegative(), 'Views', 'Number of playback sessions.', 4),
     seconds: field(z.number().nonnegative(), 'Watch time', 'Total seconds played.', 42),
   })

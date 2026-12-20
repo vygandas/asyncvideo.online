@@ -56,7 +56,11 @@ pnpm verify:linux
 
 The camera checks use a synthetic webcam and screen. FFmpeg decodes the uploaded HLS segment to verify the camera circle moves, resizes and leaves the corners clear. The tests also check camera permission denial, track release and the microphone track.
 
-The integration suites create temporary PostgreSQL schemas and two independent workers. Run suites sequentially because they share a local API port. The S3 suite starts a temporary SeaweedFS container. The browser test checks reconnect, playback and cross-tab updates. The AppImage check validates the bundled desktop entry and license, then runs the extracted application. The native Linux test records an isolated Xvfb screen, hides the window, uses system shortcuts and checks the resulting HLS link. It leaves the host display alone. Check real microphones, platform permissions and Wayland with the [native checklist](docs/desktop.md).
+Both recorder tests also capture distinct screen and camera colors plus 440 Hz microphone and 880 Hz desktop tones. They decode the downloaded files and public mix, check access control, and exercise pause and resume. The browser test takes the upload offline and reloads the profile.
+
+For an additional Linux loopback check, build the desktop package and run `sh scripts/test-linux-audio.sh`. This requires Xvfb, xdotool, dbus-run-session, PipeWire with pipewire-pulse, WirePlumber 0.5 or later, pactl and paplay. The test uses a temporary audio session with a virtual speaker and silent input. It checks the speaker tone in the private desktop file and the combined HLS segment with the mic off.
+
+The integration suites create temporary PostgreSQL schemas and two independent workers. Run suites sequentially because they share a local API port. The S3 suite starts a temporary SeaweedFS container. The browser test checks reconnect, playback and cross-tab updates. The AppImage check validates the bundled desktop entry and license, then runs the extracted application. The native Linux test records an isolated Xvfb screen, reopens the recorder while capturing, resumes and uses system shortcuts. It checks every decoded frame of the saved screen and the shared HLS recording for visible controls and checks the camera overlay separately. It leaves the host display alone. Check real microphones, platform permissions and Wayland with the [native checklist](docs/desktop.md).
 
 Inspect the screenshots in *test-results/* and click through the affected screens before merging. Run **pnpm storybook** for component development.
 

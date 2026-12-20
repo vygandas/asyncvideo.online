@@ -1,3 +1,4 @@
+import { originalManifest } from './original.model.ts'
 import { z } from 'zod'
 import {
   brandFields,
@@ -13,7 +14,7 @@ import {
 export const id = (value: unknown) => uuid.parse(value)
 export const account = z.object({ email, password: passwordField(12) })
 export const login = account.extend({ password: passwordField(1) })
-export const upload = z.object({ id: uuid, owner, title, size })
+export const upload = z.object({ id: uuid, owner, title, size, originalList: originalManifest })
 export const editVideo = z.union([
   z.strictObject({ title }),
   z.strictObject({

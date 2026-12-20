@@ -1,3 +1,4 @@
+import type { SourceKind } from '@asyncvideo/contracts/original.model'
 import { desktop } from './desktop.ts'
 import { videoSchema, type Video } from '@asyncvideo/contracts/video.model'
 import { receivedSchema } from '@asyncvideo/contracts/response.schema'
@@ -51,8 +52,10 @@ export const beginUpload = async (
 ) => {
   return videoSchema.parse(await api('/videos', 'POST', request))
 }
-export const sendPart = async (id: string, offset: number, data: Uint8Array) => {
-  return receivedSchema.parse(await api('/videos/' + id + '/parts/' + offset, 'PUT', data))
+export const originalPath = (id: string, kind: SourceKind) => '/videos/' + id + '/originals/' + kind
+export const sendPart = async (id: string, offset: number, data: Uint8Array, kind?: SourceKind) => {
+  const path = kind ? originalPath(id, kind) : '/videos/' + id
+  return receivedSchema.parse(await api(path + '/parts/' + offset, 'PUT', data))
 }
 export const editVideo = async (
   id: string,

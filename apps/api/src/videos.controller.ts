@@ -1,8 +1,8 @@
-import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
+import { originals } from '@asyncvideo/contracts/original.model'
+import { appendPart } from './upload.service.ts'
 import { CaptionsDto, EditDto, UploadDto } from '@asyncvideo/contracts/request.dto'
 import { db, settings, transaction } from '@asyncvideo/core'
 import { hashPassword } from '@asyncvideo/core/password'
-import * as storage from '@asyncvideo/core/storage'
 import {
   BadRequestException,
   Body,
@@ -19,13 +19,13 @@ import {
   Req,
 } from '@nestjs/common'
 import type { Request } from 'express'
-import { z } from 'zod'
 import { identify } from './auth.service.ts'
 
 import { id } from '@asyncvideo/contracts/schemas'
 import { queryText } from '@asyncvideo/core/query'
 const videoFieldsQuery = queryText(new URL('./sql/video-fields.sql', import.meta.url))
 const fields = videoFieldsQuery
+const quota = queryText(new URL('./sql/quota.sql', import.meta.url))
 
 const owned = async (owner: string, video: string) => {
   const {
@@ -57,33 +57,49 @@ export class Videos {
   @Post()
   async begin(@Req() req: Request, @Body() body: unknown) {
     const user = await identify(req)
-    const { id: video, title, size, owner } = UploadDto.parse(body)
+    const { id: video, title, size, owner, originalList = [] } = UploadDto.parse(body)
+    const reservedList = originalList.map((item) => ({ ...item, received: 0 }))
     if (owner && owner !== user.id)
       throw new BadRequestException('Account changed. Reconnect as the recording owner.')
-    if (size > settings.MAX_UPLOAD_MB * 1048576)
+    if (
+      [size, ...originalList.map((item) => item.size)].some(
+        (bytes) => bytes > settings.MAX_UPLOAD_MB * 1048576,
+      )
+    )
       throw new PayloadTooLargeException('Recording exceeds the server upload limit')
     await transaction(async (client) => {
       await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user.id])
       const {
         rows: [previous],
-      } = await client.query('SELECT owner,size,deleted FROM videos WHERE id=$1', [video])
+      } = await client.query('SELECT owner,size,deleted,originals FROM videos WHERE id=$1', [video])
       if (previous) {
         if (previous.deleted || previous.owner !== user.id || Number(previous.size) !== size)
           throw new ConflictException()
+        const storedList = originals.parse(previous.originals)
+        if (
+          storedList.length !== reservedList.length ||
+          reservedList.some(
+            (item) =>
+              !storedList.some(
+                (old) => old.kind === item.kind && old.format === item.format && old.size === item.size,
+              ),
+          )
+        )
+          throw new ConflictException('Different original files already reserved')
         return
       }
       const {
         rows: [{ used }],
-      } = await client.query('SELECT sum(size) AS used FROM videos WHERE owner=$1 AND NOT deleted', [
-        user.id,
-      ])
-      if (Number(used) + size > settings.USER_QUOTA_MB * 1048576)
+      } = await client.query(quota, [user.id])
+      const total = originalList.reduce((sum, item) => sum + item.size, size)
+      if (Number(used) + total > settings.USER_QUOTA_MB * 1048576)
         throw new PayloadTooLargeException('Your storage quota is full')
-      await client.query('INSERT INTO videos(id,title,size,owner) VALUES($1,$2,$3,$4)', [
+      await client.query('INSERT INTO videos(id,title,size,owner,originals) VALUES($1,$2,$3,$4,$5)', [
         video,
         title,
         size,
         user.id,
+        JSON.stringify(reservedList),
       ])
     })
     return owned(user.id, video)
@@ -96,27 +112,7 @@ export class Videos {
     @Body() body: unknown,
   ) {
     const user = await identify(req)
-    const offset = z.coerce.number().int().nonnegative().parse(start)
-    return transaction(async (client) => {
-      const {
-        rows: [item],
-      } = await client.query(
-        'SELECT size,received,status FROM videos WHERE id=$1 AND owner=$2 AND NOT deleted FOR UPDATE',
-        [id(video), user.id],
-      )
-      if (!item) throw new NotFoundException()
-      if (Number(item.received) !== offset || item.status !== 'uploading')
-        throw new ConflictException('Resume from the current offset')
-      if (!Buffer.isBuffer(body) || body.length !== Math.min(CHUNK_SIZE, Number(item.size) - offset))
-        throw new BadRequestException('Incorrect part length')
-      await storage.put(storage.part(video, offset), body)
-      const received = offset + body.length
-      await client.query(
-        "UPDATE videos SET received=$2,status=CASE WHEN size=$2 THEN 'queued' ELSE 'uploading' END WHERE id=$1",
-        [video, received],
-      )
-      return { received }
-    })
+    return appendPart(user.id, video, start, body)
   }
   @Patch(':video')
   async change(@Req() req: Request, @Param('video') video: string, @Body() body: unknown) {

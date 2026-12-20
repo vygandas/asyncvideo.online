@@ -1,3 +1,4 @@
+import { sourceKind } from '@asyncvideo/contracts/original.model'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import {
   AccountDto,
@@ -60,6 +61,17 @@ const parameter = (name: string) => ({
   required: true,
   schema: { type: 'string', format: 'uuid' },
 })
+const kind = { name: 'kind', in: 'path', required: true, schema: z.toJSONSchema(sourceKind) }
+const offset = {
+  name: 'offset',
+  in: 'path',
+  required: true,
+  schema: { type: 'integer', minimum: 0, multipleOf: CHUNK_SIZE },
+}
+const append = {
+  ...operation('Append exactly 4 MiB or all remaining bytes', receivedSchema),
+  requestBody: { required: true, content: { 'application/octet-stream': binary } },
+}
 const token = parameter('token')
 const recording = parameter('video')
 const sessionAccessList = [session]
@@ -141,19 +153,22 @@ export const openapi = {
       delete: operation('Delete my video', empty),
     },
     [videoPath + '/retry']: { parameters: [recording], post: post('Retry processing', video) },
-    [videoPath + '/parts/{offset}']: {
-      parameters: [
-        recording,
-        {
-          name: 'offset',
-          in: 'path',
-          required: true,
-          schema: { type: 'integer', minimum: 0, multipleOf: CHUNK_SIZE },
+    [videoPath + '/parts/{offset}']: { parameters: [recording, offset], put: append },
+    [videoPath + '/originals/{kind}/parts/{offset}']: {
+      parameters: [recording, kind, offset],
+      put: append,
+    },
+    [videoPath + '/originals/{kind}']: {
+      parameters: [recording, kind],
+      get: {
+        summary: 'Download one completed source as the video owner',
+        responses: {
+          200: {
+            description: 'Original recording bytes',
+            content: { 'application/octet-stream': binary },
+          },
+          404: { description: 'Missing, incomplete or not owned by this account' },
         },
-      ],
-      put: {
-        ...operation('Append exactly 4 MiB or all remaining bytes', receivedSchema),
-        requestBody: { required: true, content: { 'application/octet-stream': binary } },
       },
     },
     [videoPath + '/captions']: {

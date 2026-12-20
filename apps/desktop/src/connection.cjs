@@ -1,3 +1,4 @@
+const downloadSource = require('./download.cjs')
 const { app, safeStorage, shell } = require('electron')
 const { readFile, rm, writeFile } = require('node:fs/promises')
 const { join } = require('node:path')
@@ -30,7 +31,11 @@ const state = () => ({
 })
 const request = async (path, method = 'GET', body, config = connection) => {
   if (!config) throw Error('Connect a server first')
-  if (!/^\/(me|events|videos(?:\/[a-f0-9-]{36}(?:\/(?:parts\/\d+|captions|retry))?)?)$/.test(path))
+  if (
+    !/^\/(me|events|videos(?:\/[a-f0-9-]{36}(?:\/(?:(?:originals\/(?:screen|camera|microphone|desktop)\/)?parts\/\d+|captions|retry))?)?)$/.test(
+      path,
+    )
+  )
     throw Error('Invalid endpoint')
   const isBinary = body instanceof Uint8Array
   const response = await fetch(config.server + '/api' + path, {
@@ -75,6 +80,7 @@ module.exports = async (handle) => {
     connection = null
     await rm(file, { force: true })
   })
+  handle('downloadSource', (id, kind, format) => downloadSource(connection, id, kind, format))
   handle('request', (path, method, body) => request(path, method, body))
   handle('open', (path) => {
     if (!/^\/(watch\/[a-f0-9-]{36})?$/.test(path)) throw Error('Unknown page')

@@ -41,6 +41,7 @@
         }
       ],
       "extendInfo": {
+        "NSAudioCaptureUsageDescription": "Record computer sound when you enable desktop audio.",
         "NSCameraUsageDescription": "Include a live camera circle in videos when you turn it on.",
         "NSMicrophoneUsageDescription": "Record narration for your video.",
         "NSScreenCaptureUsageDescription": "Capture a selected screen or window."

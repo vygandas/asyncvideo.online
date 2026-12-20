@@ -15,7 +15,7 @@ const load = (file) => {
   }
 }
 
-const setupPreferences = (handle, show, send) => {
+const setupPreferences = (handle, show, send, onChange) => {
   const file = join(app.getPath('userData'), 'preferences.json')
   const launcher = createLauncher(globalShortcut, show)
   let { shortcut, isTrayEnabled } = load(file)
@@ -64,7 +64,7 @@ const setupPreferences = (handle, show, send) => {
   })
   let unavailableList = []
   const activeKeyList = []
-  handle('recording', (next) => {
+  handle('recording', async (next) => {
     if (!['idle', 'recording', 'paused'].includes(next)) throw Error('Invalid recording state')
     if (state === 'idle' && next !== 'idle') {
       for (const [command, key] of Object.entries(recordingKeys)) {
@@ -81,6 +81,7 @@ const setupPreferences = (handle, show, send) => {
     }
     state = next
     refresh()
+    await onChange(state)
     return unavailableList
   })
   app.on('will-quit', () => {

@@ -10,6 +10,7 @@ import {
   VideoOff,
   Webcam,
 } from 'lucide-react'
+import { RecordingOptions } from './recording-options.molecule'
 import { CameraPlacement } from './camera-preview.container'
 import { Controls } from './controls.organism'
 import { useRecorder, type RecorderProps } from './recorder.hook'
@@ -18,6 +19,10 @@ export const Recorder = (props: RecorderProps) => {
   const { isWhisperAvailable } = props
   const {
     camera,
+    isSavingSources,
+    keepSources,
+    isDesktopAudio,
+    setDesktopAudio,
     display,
     ratio,
     title,
@@ -38,6 +43,7 @@ export const Recorder = (props: RecorderProps) => {
     label,
     unavailableList,
     seconds,
+    countdown,
     error,
     meter,
     isActive,
@@ -47,10 +53,21 @@ export const Recorder = (props: RecorderProps) => {
     stop,
     start,
   } = useRecorder(props)
+  if (countdown)
+    return (
+      <div className="recording" role="status">
+        <div className="clock">{countdown}</div>
+        <p>Switch away or minimize this window before recording starts.</p>
+      </div>
+    )
   if (sourceList.length)
     return (
       <>
         <h2>Choose what to share</h2>
+        <p className="capture-hint">
+          For a full screen, the recorder hides. Reopen it to pause or press Ctrl / ⌘ + Shift + S to
+          stop.
+        </p>
         <div className="sources">
           {sourceList.map((source) => (
             <button className="source-choice-button" key={source.id} onClick={() => start(source)}>
@@ -84,6 +101,13 @@ export const Recorder = (props: RecorderProps) => {
     return (
       <div className="active-recorder">
         {preview}
+        {(isDesktopAudio || isSavingSources) && (
+          <small className="recording-mode-summary">
+            {[isDesktopAudio && 'Desktop audio on', isSavingSources && 'Saving separate sources']
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        )}
         {camera.error && <p role="alert">{camera.error}</p>}
         <Controls
           state={state}
@@ -185,7 +209,8 @@ export const Recorder = (props: RecorderProps) => {
             <input
               className="noise-reduction-input"
               type="checkbox"
-              checked={isClean}
+              checked={isClean && !isSavingSources}
+              disabled={isSavingSources}
               onChange={(e) => {
                 setClean(e.target.checked)
                 localStorage.setItem('clean', String(e.target.checked))
@@ -213,6 +238,17 @@ export const Recorder = (props: RecorderProps) => {
           )}
         </>
       )}
+      <RecordingOptions
+        isDisabled={state !== 'idle'}
+        isDesktop={!!desktop}
+        isDesktopAudio={isDesktopAudio}
+        isSavingSources={isSavingSources}
+        onDesktopAudio={setDesktopAudio}
+        onKeepSources={(isEnabled) => {
+          stopTest()
+          keepSources(isEnabled)
+        }}
+      />
       {error && <p role="alert">{error}</p>}
       <button
         className="recorder-start-button primary large"
@@ -223,7 +259,11 @@ export const Recorder = (props: RecorderProps) => {
         {state === 'saving' ? 'Saving…' : 'Choose screen & record'}
         <ChevronRight />
       </button>
-      <small>Stopping uploads your video and copies an unlisted link.</small>
+      <small>
+        {desktop
+          ? 'Stopping uploads your video and copies an unlisted link.'
+          : 'Choose another tab or window to keep the recorder out of your video. A whole screen includes everything visible.'}
+      </small>
     </div>
   )
 }

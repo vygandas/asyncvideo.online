@@ -1,3 +1,4 @@
+import { checkSeparateSources } from './source-recording'
 import { checkCamera } from './camera'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -90,6 +91,7 @@ export const checkBrowser = async (origin: string, email: string, password: stri
     await page.bringToFront()
     await context.grantPermissions(['clipboard-read', 'clipboard-write', 'camera', 'microphone'])
     await checkCamera(page, origin)
+    await checkSeparateSources(page, origin)
     assert.deepEqual(errorList, [])
   } finally {
     await browser.close()

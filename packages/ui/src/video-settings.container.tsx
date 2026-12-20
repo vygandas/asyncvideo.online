@@ -3,6 +3,7 @@ import { api, editVideo, message } from '@asyncvideo/api-client'
 import { videoSchema, type Video } from '@asyncvideo/contracts/video.model'
 import { LockKeyhole, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { OriginalFiles } from './original-files.container'
 import { Modal } from './modal.molecule'
 
 interface VideoSettingsProps {
@@ -55,6 +56,7 @@ export const VideoSettings = ({ video, done }: VideoSettingsProps) => {
             </div>
           </label>
         </form>
+        {!!video.originalList?.length && <OriginalFiles id={video.id} fileList={video.originalList} />}
         <form className="stack" onSubmit={submit}>
           <label>
             Who can watch
@@ -94,7 +96,8 @@ export const VideoSettings = ({ video, done }: VideoSettingsProps) => {
         <button
           className="video-delete-button delete"
           onClick={() => {
-            if (confirm('Permanently delete this video and its analytics?')) void change('DELETE')
+            if (confirm('Permanently delete this video, its original files and analytics?'))
+              void change('DELETE')
           }}
         >
           <Trash2 />

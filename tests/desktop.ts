@@ -1,3 +1,4 @@
+import { checkSeparateSources } from './source-recording'
 import { checkCamera } from './camera'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -68,6 +69,7 @@ export const desktopCheck = async (origin: string, key: string, folder: string) 
     await page.getByText('Video ready. Link copied!').waitFor()
     assert.match(await app.evaluate(({ clipboard }) => clipboard.readText()), /\/watch\/[a-f0-9-]+$/)
     await checkCamera(page, origin, app)
+    await checkSeparateSources(page, origin, { app, key, folder })
     assert.deepEqual(errorList, [])
   } finally {
     await app.close()

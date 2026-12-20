@@ -1,3 +1,6 @@
+import { checkNativeScreen } from './native-screen.ts'
+import { videoSchema } from '@asyncvideo/contracts/video.model'
+import { verifyTones } from './source-media.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
@@ -54,6 +57,37 @@ export const nativeCapture = async (origin: string, key: string, folder: string)
     const stream = await fetch(url.replace('/watch/', '/api/watch/') + '/index.m3u8')
     assert.equal(stream.status, 200)
     assert.match(await stream.text(), /#EXT-X-ENDLIST/)
+    if (process.env.RUN_AUDIO) {
+      assert.equal(process.env.PULSE_SERVER, 'unix:' + process.env.XDG_RUNTIME_DIR + '/pulse/native')
+      assert.equal(process.env.RUN_AUDIO, 'asyncvideo_test')
+      const ready = page.getByText('Video ready. Link copied!')
+      await ready.waitFor({ state: 'hidden' })
+      await page.getByRole('button', { name: 'Recorder', exact: true }).click()
+      await page.getByLabel('Video title').fill('System sound')
+      await page.getByLabel('Microphone', { exact: true }).selectOption('off')
+      await page.getByLabel('Desktop audio', { exact: true }).check()
+      await page.getByLabel('Keep separate sources').check()
+      await page.getByText('Choose screen & record').click()
+      await page.locator('.source-choice-button').first().click()
+      await page.getByText('Stop & share').waitFor()
+      await page.waitForTimeout(2100)
+      await page.getByText('Stop & share').click()
+      await ready.waitFor()
+      const headers = { Authorization: 'Bearer ' + key }
+      const videos = origin + '/api/videos'
+      const videoList = videoSchema.array().parse(await (await fetch(videos, { headers })).json())
+      const video = videoList.find((item) => item.title === 'System sound')
+      assert.ok(video)
+      assert.deepEqual(
+        video.originalList?.map((file) => file.kind),
+        ['screen', 'desktop'],
+      )
+      const audio = await fetch(videos + '/' + video.id + '/originals/desktop', { headers })
+      const shared = await fetch(origin + '/api/watch/' + video.token + '/part00000.ts')
+      verifyTones(Buffer.from(await audio.arrayBuffer()), false, true)
+      verifyTones(Buffer.from(await shared.arrayBuffer()), false, true)
+    }
+    await checkNativeScreen(app, page, origin, key)
     assert.deepEqual(errorList, [])
   } finally {
     await app.close()

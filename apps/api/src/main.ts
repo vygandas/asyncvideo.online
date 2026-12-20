@@ -14,10 +14,11 @@ import { bootstrap, origin } from './auth.service.ts'
 import { Events, startEvents } from './events.ts'
 import { mountMcp } from './mcp.ts'
 import { openapi } from './openapi.ts'
+import { Originals } from './originals.controller.ts'
 import { Videos } from './videos.controller.ts'
 import { Watch } from './watch.controller.ts'
 
-@Module({ controllers: [Accounts, Videos, Watch, Events] })
+@Module({ controllers: [Accounts, Videos, Originals, Watch, Events] })
 class App {}
 await migrate()
 await bootstrap()
@@ -51,7 +52,7 @@ server.use('/api/watch/:token/play', rateLimit({ windowMs: 60000, limit: 600 }))
 server.use(express.json({ limit: '512kb' }))
 mountMcp(server)
 server.use(
-  '/api/videos/:video/parts',
+  ['/api/videos/:video/parts', '/api/videos/:video/originals/:kind/parts'],
   express.raw({ type: 'application/octet-stream', limit: CHUNK_SIZE }),
 )
 server.get('/health', (_req, res, next) => {

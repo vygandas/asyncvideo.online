@@ -23,6 +23,7 @@ import { VideoSettings } from './video-settings.container'
 import { UploadVideo } from './upload.container'
 import { Admin } from './admin.container'
 import { download, useOutbox } from './outbox.hook'
+import type { RecordedSource } from './recorded-source.interface'
 import { Recorder } from './recorder.container'
 
 interface Props {
@@ -60,8 +61,14 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   }
 
   const outbox = useOutbox(connection.server, user.id, refresh, notify)
-  const save = async (blob: Blob, title: string, isTranscribing = false) => {
-    await outbox.enqueue(blob, title, isTranscribing)
+  const recorderProps = { scope: connection.server + ':' + user.id, notify }
+  const save = async (
+    blob: Blob,
+    title: string,
+    isTranscribing = false,
+    originalList: RecordedSource[] = [],
+  ) => {
+    await outbox.enqueue(blob, title, isTranscribing, originalList)
     setRecord(false)
     setUpload(false)
     setPage('My videos')
@@ -126,6 +133,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
           <>
             {isRecorderOpen && (
               <Recorder
+                {...recorderProps}
                 isWhisperAvailable={connection.isWhisperAvailable}
                 onBusy={setBusy}
                 save={save}
@@ -153,18 +161,29 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
               const progress = outbox.progress[job.id] || 'Starting…'
               const isPaused = !/^(Starting|Uploading|Connecting|Processing)/.test(progress)
               return (
-                <PendingUpload
-                  key={job.id}
-                  title={job.title}
-                  progress={progress}
-                  isPaused={isPaused}
-                  onDownload={() => download(job)}
-                  onRetry={() => void outbox.retry(job)}
-                  onDiscard={() => {
-                    if (confirm('Remove this local copy and stop retrying?'))
-                      void outbox.remove(job.id).catch((error) => notify(message(error)))
-                  }}
-                />
+                <div key={job.id} className="pending-recording">
+                  <PendingUpload
+                    title={job.title}
+                    progress={progress}
+                    isPaused={isPaused}
+                    onDownload={() => download(job)}
+                    onRetry={() => void outbox.retry(job)}
+                    onDiscard={() => {
+                      if (confirm('Remove this local copy and stop retrying?'))
+                        void outbox.remove(job.id).catch((error) => notify(message(error)))
+                    }}
+                  />
+                  {isPaused &&
+                    job.originalList?.map((source) => (
+                      <button
+                        className="pending-source-button text"
+                        key={source.kind}
+                        onClick={() => download(job, source)}
+                      >
+                        Save {source.kind}
+                      </button>
+                    ))}
+                </div>
               )
             })}
             {!resultList.length && !outbox.pendingList.length && isReady && (
@@ -202,7 +221,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
       </main>
       {edit && (
         <VideoSettings
-          video={edit}
+          video={videoList.find((item) => item.id === edit.id) ?? edit}
           done={() => {
             setEdit(undefined)
             void refresh()
@@ -211,7 +230,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
       )}
       {!desktop && isRecorderOpen && (
         <Modal title="New recording" isBusy={isBusy} close={() => setRecord(false)}>
-          <Recorder isWhisperAvailable={false} onBusy={setBusy} save={save} />
+          <Recorder {...recorderProps} isWhisperAvailable={false} onBusy={setBusy} save={save} />
         </Modal>
       )}
       {isUploadOpen && <UploadVideo save={save} close={() => setUpload(false)} notify={notify} />}

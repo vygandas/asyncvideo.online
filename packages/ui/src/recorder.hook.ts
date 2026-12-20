@@ -1,17 +1,40 @@
+import { recordSession } from './record-session.util'
+import { mixAudio } from './mix-audio.util'
+import type { RecordedSource } from './recorded-source.interface'
 import { useCamera } from './camera.hook'
 import { compositeCamera } from './camera-composite.util'
 import { listMicrophones } from './microphone.util'
 import { type Source } from '@asyncvideo/api-client/source.interface'
 import { desktop } from '@asyncvideo/api-client/desktop'
 import { message } from '@asyncvideo/api-client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+
+interface CaptureOptions extends DisplayMediaStreamOptions {
+  systemAudio: 'include' | 'exclude'
+  selfBrowserSurface: 'exclude'
+  surfaceSwitching: 'exclude'
+}
 
 export interface RecorderProps {
   isWhisperAvailable: boolean
-  save: (blob: Blob, title: string, isTranscribing: boolean) => Promise<void>
+  scope: string
+  notify: (text: string) => void
+  save: (
+    blob: Blob,
+    title: string,
+    isTranscribing: boolean,
+    originalList: RecordedSource[],
+  ) => Promise<void>
   onBusy: (isActive: boolean) => void
 }
-export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps) => {
+export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }: RecorderProps) => {
+  const setting = 'originals:' + scope
+  const [isSavingSources, setSavingSources] = useState(localStorage.getItem(setting) === 'true')
+  const [isDesktopAudio, setDesktopAudio] = useState(false)
+  const keepSources = (isEnabled: boolean) => {
+    setSavingSources(isEnabled)
+    localStorage.setItem(setting, String(isEnabled))
+  }
   const [title, setTitle] = useState('')
   const [mic, setMic] = useState(localStorage.getItem('microphone') || 'default')
   const [isClean, setClean] = useState(localStorage.getItem('clean') !== 'false')
@@ -28,18 +51,19 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
   const dispose = useRef<(() => void) | undefined>(undefined)
   const [unavailableList, setUnavailable] = useState<string[]>([])
   const [label, setLabel] = useState('')
+  const [countdown, setCountdown] = useState(0)
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
-  const recorder = useRef<MediaRecorder | null>(null)
+  const recorder = useRef<ReturnType<typeof recordSession> | null>(null)
   const meter = useRef<HTMLDivElement>(null)
   const checking = useRef<MediaStream | null>(null)
   const audio = useRef<AudioContext | null>(null)
   const isActive = state === 'recording' || state === 'paused'
   const micConstraints = () => ({
     deviceId: mic === 'default' ? undefined : { exact: mic },
-    noiseSuppression: isClean,
-    autoGainControl: isClean,
-    echoCancellation: isClean,
+    noiseSuppression: isClean && !isSavingSources,
+    autoGainControl: isClean && !isSavingSources,
+    echoCancellation: isClean && !isSavingSources,
   })
   const stopTest = () => {
     checking.current?.getTracks().forEach((t) => t.stop())
@@ -78,24 +102,36 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
       setError('Allow microphone access or choose No microphone.')
     }
   }
+  const resuming = useRef(false)
   const notifyDesktop = (next: 'idle' | 'recording' | 'paused') => {
     void desktop
       ?.recording(next)
       .then(setUnavailable)
       .catch(() => setUnavailable(['pause', 'stop']))
   }
-  const pause = () => {
+  const pauseCurrent = () => {
     const current = recorder.current
-    if (current?.state === 'recording') {
-      current.pause()
-      notifyDesktop('paused')
-      setState('paused')
-      return
-    }
-    if (current?.state === 'paused') {
+    if (!current || current.state === 'inactive') return
+    resuming.current = false
+    if (current.state === 'recording') current.pause()
+    notifyDesktop('paused')
+    setState('paused')
+  }
+  const pause = async () => {
+    const current = recorder.current
+    if (current?.state === 'recording') return pauseCurrent()
+    if (current?.state !== 'paused' || resuming.current) return
+    resuming.current = true
+    try {
+      if (desktop) setUnavailable(await desktop.recording('recording'))
+      if (!resuming.current || current.state !== 'paused') return
       current.resume()
-      notifyDesktop('recording')
       setState('recording')
+    } catch (reason) {
+      pauseCurrent()
+      notify(message(reason))
+    } finally {
+      resuming.current = false
     }
   }
   const stop = () => {
@@ -103,14 +139,16 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
     if (current && current.state !== 'inactive') current.stop()
   }
 
+  const handleShortcut = useEffectEvent((command: string) => {
+    if (command === 'reveal') pauseCurrent()
+    if (command === 'pause') void pause()
+    if (command === 'stop') stop()
+  })
   useEffect(() => {
     void listMicrophones()
       .then(setDevices)
       .catch(() => setError('Microphones unavailable. Select No microphone to record silently.'))
-    const remove = desktop?.onShortcut((command) => {
-      if (command === 'pause') pause()
-      if (command === 'stop') stop()
-    })
+    const remove = desktop?.onShortcut((command) => handleShortcut(command))
     return () => {
       remove?.()
       dispose.current?.()
@@ -138,9 +176,11 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
     onBusy(true)
     setState('picking')
     const trackList: MediaStreamTrack[] = []
+    let mix: Awaited<ReturnType<typeof mixAudio>> | undefined
     let composite: Awaited<ReturnType<typeof compositeCamera>> | undefined
     const cleanup = () => {
       composite?.close()
+      mix?.close?.()
       trackList.forEach((track) => track.stop())
       dispose.current = undefined
     }
@@ -154,16 +194,38 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
       }
       if (source) desktop?.choose(source.id)
       setSources([])
-      const screen = await navigator.mediaDevices.getDisplayMedia({
+      const options: CaptureOptions = {
         video: { frameRate: 30 },
-        audio: false,
-      })
+        audio: isDesktopAudio
+          ? { echoCancellation: false, autoGainControl: false, noiseSuppression: false }
+          : false,
+        selfBrowserSurface: 'exclude',
+        surfaceSwitching: 'exclude',
+        systemAudio: isDesktopAudio ? 'include' : 'exclude',
+      }
+      const screen = await navigator.mediaDevices.getDisplayMedia(options)
       dispose.current = cleanup
       const screenTrack = screen.getVideoTracks()[0]
-      trackList.push(screenTrack)
+      trackList.push(...screen.getTracks())
+      const desktopTrack = isDesktopAudio ? screen.getAudioTracks()[0] : undefined
+      if (isDesktopAudio && desktopTrack?.readyState !== 'live')
+        throw Error(
+          'Desktop audio was unavailable. Choose a source with audio sharing enabled or turn off Desktop audio.',
+        )
+      let microphone: MediaStreamTrack | undefined
       if (mic !== 'off') {
         const speech = await navigator.mediaDevices.getUserMedia({ audio: micConstraints() })
-        trackList.push(...speech.getAudioTracks())
+        trackList.push(...speech.getTracks())
+        microphone = speech.getAudioTracks()[0]
+        if (microphone?.readyState !== 'live')
+          throw Error('Microphone unavailable. Select another microphone or mute it.')
+      }
+      if (!desktop && screenTrack.getSettings().displaySurface === 'monitor') {
+        for (let remaining = 3; remaining > 0 && screen.active; remaining--) {
+          setCountdown(remaining)
+          await new Promise((resolve) => setTimeout(resolve, 1000))
+        }
+        setCountdown(0)
       }
       if (camera.stream) {
         composite = await compositeCamera(screen, camera.stream, camera.placement, () => {
@@ -174,47 +236,49 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
         setRatio(composite.ratio)
       }
       if (screenTrack.readyState === 'ended') throw Error('Screen sharing ended')
-      const capture = new MediaStream([composite?.track ?? screenTrack, ...trackList.slice(1)])
-      const mimeType = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((v) =>
-        MediaRecorder.isTypeSupported(v),
-      )
-      const current = (recorder.current = new MediaRecorder(capture, {
-        mimeType,
-        videoBitsPerSecond: Number(quality) * 1e6,
-      }))
-      const chunkList: Blob[] = []
-      current.ondataavailable = (event) => {
-        if (event.data.size) chunkList.push(event.data)
-      }
-      current.onstop = async () => {
-        setState('saving')
-        cleanup()
-        camera.clear()
-        setDisplay(undefined)
-        try {
-          const name = title.trim() || 'Recording · ' + new Date().toLocaleString()
-          await save(
-            new Blob(chunkList, { type: current.mimeType }),
-            name,
-            mic !== 'off' && isTranscribing,
-          )
-          setTitle('')
-        } catch (e) {
-          setError(message(e))
-        } finally {
-          notifyDesktop('idle')
-          onBusy(false)
-          setState('idle')
-        }
-      }
+      mix = await mixAudio([microphone, desktopTrack].filter((track) => track !== undefined))
+      const cameraTrack = camera.stream?.getVideoTracks()[0]
+      const originals = isSavingSources
+        ? {
+            screen: screenTrack,
+            ...(cameraTrack && { camera: cameraTrack }),
+            ...(microphone && { microphone }),
+            ...(desktopTrack && { desktop: desktopTrack }),
+          }
+        : {}
+      recorder.current = recordSession({
+        combined: new MediaStream([composite?.track ?? screenTrack, ...mix.trackList]),
+        originals,
+        bitrate: Number(quality) * 1e6,
+        finish: async (blob, originalList, isIncomplete) => {
+          setState('saving')
+          cleanup()
+          camera.clear()
+          setDesktopAudio(false)
+          setDisplay(undefined)
+          try {
+            const name = title.trim() || 'Recording · ' + new Date().toLocaleString()
+            await save(blob, name, !!microphone && isTranscribing, originalList)
+            if (isIncomplete)
+              notify('An encoder stopped early. Check your recording and original files.')
+            setTitle('')
+          } catch (e) {
+            setError(message(e))
+          } finally {
+            notifyDesktop('idle')
+            onBusy(false)
+            setState('idle')
+          }
+        },
+      })
       screenTrack.onended = stop
-      current.start(1000)
       setLabel(source?.name || screenTrack.label || 'Shared screen')
       setSeconds(0)
       notifyDesktop('recording')
       setState('recording')
     } catch (e) {
       cleanup()
+      notifyDesktop('idle')
       camera.clear()
       setDisplay(undefined)
       onBusy(false)
@@ -224,6 +288,10 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
   }
   return {
     camera,
+    isSavingSources,
+    keepSources,
+    isDesktopAudio,
+    setDesktopAudio,
     display,
     ratio,
     title,
@@ -244,6 +312,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
     label,
     unavailableList,
     seconds,
+    countdown,
     error,
     meter,
     isActive,

@@ -34,10 +34,15 @@ export const migrate = async () => {
   await transaction(async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(13374110)')
     await client.query(sql)
-    const applied = await client.query(
-      "INSERT INTO migrations(name) VALUES ('001-events') ON CONFLICT DO NOTHING",
-    )
-    if (applied.rowCount)
-      await client.query(await readFile(new URL('./events.sql', import.meta.url), 'utf8'))
+    for (const [name, file] of [
+      ['001-events', 'events.sql'],
+      ['002-originals', 'originals.sql'],
+    ]) {
+      const applied = await client.query(
+        'INSERT INTO migrations(name) VALUES ($1) ON CONFLICT DO NOTHING',
+        [name],
+      )
+      if (applied.rowCount) await client.query(await readFile(new URL(file, import.meta.url), 'utf8'))
+    }
   })
 }

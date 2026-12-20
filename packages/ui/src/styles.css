@@ -1274,10 +1274,6 @@ a:focus-visible {
   flex: 1;
   cursor: pointer;
 }
-.active-recorder .camera-preview + .recording {
-  padding: 20px 0;
-  gap: 15px;
-}
 @media (max-width: 420px) {
   .recorder-fields {
     gap: 12px 8px;
@@ -1319,4 +1315,57 @@ a:focus-visible {
   .desktop .recorder-settings:not(:has(.camera-preview)) .recorder-fields :is(input, select) {
     height: 43px;
   }
+}
+
+.recording-options {
+  display: grid;
+  gap: 7px;
+}
+.recording-options-row {
+  display: flex;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.recording-options-row .check {
+  gap: 6px;
+}
+.recording-options-row svg {
+  color: #77747d;
+  height: 15px;
+  width: 15px;
+}
+.recording-mode-summary {
+  margin-top: 10px;
+  text-align: center;
+}
+.active-recorder .camera-preview ~ .recording {
+  padding: 18px 0;
+  gap: 14px;
+}
+.desktop .recorder-settings:has(.save-sources-input:checked, .desktop-audio-input:checked) {
+  gap: 10px;
+}
+.desktop
+  .recorder-settings:has(.save-sources-input:checked, .desktop-audio-input:checked)
+  .camera-preview {
+  width: min(100%, max(240px, calc((100svh - 600px) * 1.77)));
+  align-self: center;
+}
+
+.private-sources small {
+  margin: 5px 0 8px;
+}
+.original-download-button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+}
+.original-download-button span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pending-source-button {
+  margin-inline-end: 14px;
 }

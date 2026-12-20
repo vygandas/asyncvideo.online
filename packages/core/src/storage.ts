@@ -29,6 +29,8 @@ const folder = 'asyncvideo/'
 export const part = (id: string, offset: number) => {
   return id + '/input/' + offset
 }
+export const originalPart = (id: string, kind: string, offset: number) =>
+  id + '/originals/' + kind + '/' + offset
 export const put = async (key: string, body: Buffer) => {
   if (s3) {
     await s3.send(new PutObjectCommand({ Bucket, Key: folder + key, Body: body }))

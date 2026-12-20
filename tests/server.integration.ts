@@ -1,3 +1,4 @@
+import { checkSourceStorage } from './source-storage.ts'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { db } from '@asyncvideo/core'
 import assert from 'node:assert/strict'
@@ -35,6 +36,8 @@ test(
       PUBLIC_URL: origin,
       HOST: '127.0.0.1',
       PORT: '17382',
+      USER_QUOTA_MB: '512',
+      MAX_UPLOAD_MB: '256',
     }
     const childList = ['api', 'worker', 'worker'].map((name) =>
       spawn(process.execPath, ['--import', 'tsx', 'apps/' + name + '/src/main.ts'], {
@@ -145,6 +148,7 @@ test(
     ])
     const source = await readFile(file)
     assert.ok(source.length > CHUNK_SIZE)
+    await checkSourceStorage(request, key, admin, source, schema)
     const payload = { id: crypto.randomUUID(), title: 'QA video', size: source.length }
     const path = 'videos/' + payload.id
     await request('videos', 'POST', key, payload)
@@ -164,6 +168,8 @@ test(
       await delay(300)
     }
     assert.equal(video.status, 'ready')
+    assert.deepEqual(video.originalList, [])
+    await request(path + '/originals/screen', 'GET', key, undefined, 404)
     assert.ok(Math.abs(video.duration - 10) < 0.2)
     await request(path + '/captions', 'PUT', key, {
       text: 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello',

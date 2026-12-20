@@ -10,6 +10,7 @@ interface Recorder {
   connect(server: string, key: string): Promise<Connection>
   disconnect(): Promise<void>
   request(path: string, method: string, body: unknown): Promise<Reply>
+  downloadSource(id: string, kind: string, format: string): Promise<void>
   copy(value: string): Promise<void>
   open(path: string): Promise<void>
   sources(): Promise<Source[]>
