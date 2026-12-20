@@ -21,13 +21,11 @@ const setupPreferences = (handle, show, send) => {
   let { shortcut, isTrayEnabled } = load(file)
   let state = 'idle'
   let tray
-  let isTrayAvailable = true
   const refresh = () => {
     if (isTrayEnabled && !tray) {
       try {
         tray = createTray(show, send)
       } catch (error) {
-        isTrayAvailable = false
         console.error('Tray unavailable', error.name)
       }
     }
@@ -41,7 +39,7 @@ const setupPreferences = (handle, show, send) => {
     shortcut,
     isShortcutActive: launcher.isActive(),
     isTrayEnabled,
-    isTrayAvailable,
+    isTrayAvailable: !isTrayEnabled || Boolean(tray),
     defaultShortcut,
   })
   try {
