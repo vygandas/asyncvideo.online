@@ -13,10 +13,10 @@ const createTray = (show, send) => {
   }
   tray.on('click', () => trayClick(isRecordingScreen, show, openMenu))
   const actions = { show, send, quit: () => app.quit() }
-  const refresh = (state, shortcut, isConcealed) => {
+  const refresh = (state, shortcut, isConcealed, warning) => {
     isRecordingScreen = state === 'recording' && isConcealed
     const { title, itemList } = trayMenu(state, shortcut, actions, isRecordingScreen)
-    tray.setToolTip(title)
+    tray.setToolTip(warning ? title + ' · ' + warning : title)
     tray.setContextMenu(Menu.buildFromTemplate(itemList))
   }
   return { refresh, destroy: () => tray.destroy() }

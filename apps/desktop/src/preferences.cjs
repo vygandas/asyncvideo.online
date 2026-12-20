@@ -18,7 +18,10 @@ const load = (file) => {
 const setupPreferences = (handle, show, send, capture) => {
   const file = join(app.getPath('userData'), 'preferences.json')
   const launcher = createLauncher(globalShortcut, show)
-  let { shortcut, isTrayEnabled } = load(file)
+  const saved = load(file)
+  let { shortcut, isTrayEnabled } = saved
+  let isAutomatic = saved.isAutomatic === true
+  let warning = ''
   let state = 'idle'
   let tray
   const sendControl = (command) => {
@@ -37,12 +40,14 @@ const setupPreferences = (handle, show, send, capture) => {
       tray.destroy()
       tray = undefined
     }
-    tray?.refresh(state, launcher.isActive() ? shortcut : '', capture.isConcealed())
+    tray?.refresh(state, launcher.isActive() ? shortcut : '', capture.isConcealed(), warning)
   }
   const read = () => ({
     shortcut,
     isShortcutActive: launcher.isActive(),
     isTrayEnabled,
+    isAutomatic,
+    version: app.getVersion(),
     isTrayAvailable: !isTrayEnabled || Boolean(tray),
     defaultShortcut,
   })
@@ -53,16 +58,27 @@ const setupPreferences = (handle, show, send, capture) => {
   }
   refresh()
   handle('preferences', read)
-  handle('configure', (next, isEnabled) => {
-    if (typeof isEnabled !== 'boolean' || state !== 'idle') throw Error('Cannot change preferences')
+  handle('captureWarning', (text) => {
+    if (typeof text !== 'string') throw Error('Invalid capture warning')
+    warning = text.slice(0, 100)
+    refresh()
+  })
+  handle('configure', (next, isEnabled, isChecking = isAutomatic) => {
+    if (typeof isEnabled !== 'boolean' || typeof isChecking !== 'boolean' || state !== 'idle')
+      throw Error('Cannot change preferences')
     launcher.replace(next, () => {
-      writeFileSync(file + '.tmp', JSON.stringify({ shortcut: next, isTrayEnabled: isEnabled }), {
-        mode: 0o600,
-      })
+      writeFileSync(
+        file + '.tmp',
+        JSON.stringify({ shortcut: next, isTrayEnabled: isEnabled, isAutomatic: isChecking }),
+        {
+          mode: 0o600,
+        },
+      )
       renameSync(file + '.tmp', file)
     })
     shortcut = next
     isTrayEnabled = isEnabled
+    isAutomatic = isChecking
     refresh()
     return read()
   })
@@ -80,6 +96,7 @@ const setupPreferences = (handle, show, send, capture) => {
       }
     }
     if (next === 'idle') {
+      warning = ''
       for (const key of activeKeyList.splice(0)) globalShortcut.unregister(key)
       unavailableList = []
     }
@@ -92,6 +109,6 @@ const setupPreferences = (handle, show, send, capture) => {
     globalShortcut.unregisterAll()
     tray?.destroy()
   })
-  return { isBusy: () => state !== 'idle', canHide: () => Boolean(tray) }
+  return { isBusy: () => state !== 'idle', canHide: () => Boolean(tray), isAutomatic: () => isAutomatic }
 }
 module.exports = { setupPreferences }

@@ -1394,3 +1394,50 @@ a:focus-visible {
 .device .signLeft:has(.local-recording) .signForm {
   padding-block: 20px;
 }
+
+.upload-health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 16px;
+  font-variant-numeric: tabular-nums;
+}
+.upload-health:has(+ .filters) {
+  margin-bottom: 14px;
+}
+.upload-health small,
+.upload-warning {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #625e68;
+}
+.upload-health .upload-warning {
+  flex: 1 0 100%;
+  background: #fff6e2;
+  color: #89410e;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  align-items: flex-start;
+}
+.upload-health svg {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+}
+.active-recorder .upload-health {
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.upload-capacity {
+  flex-wrap: wrap;
+}
+
+button.upload-cancel-button {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 3px 0;
+  white-space: normal;
+  text-align: left;
+}

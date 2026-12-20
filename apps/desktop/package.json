@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --publish never",
-    "build": "vite build --base=./ --outDir renderer"
+    "build": "vite build --base=./ --outDir renderer",
+    "release": "node release.cjs"
   },
   "devDependencies": {
     "@asyncvideo/ui": "workspace:*",
@@ -66,5 +67,8 @@
       "executableArgs": []
     }
   },
-  "desktopName": "online.asyncvideo.recorder.desktop"
+  "desktopName": "online.asyncvideo.recorder.desktop",
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
 }

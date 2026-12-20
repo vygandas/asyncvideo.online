@@ -6,7 +6,7 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-export const desktopCheck = async (origin: string, key: string, folder: string) => {
+export const desktopCheck = async (origin: string, key: string, folder: string, otherKey: string) => {
   const launch = (profile: string, isSessionOnly = false) =>
     electron.launch({
       executablePath: resolve('apps/desktop/dist/linux-unpacked/asyncvideo'),
@@ -75,5 +75,5 @@ export const desktopCheck = async (origin: string, key: string, folder: string) 
   } finally {
     await app.close()
   }
-  await checkDesktopRecovery(() => launch('recovery', true), origin, key, folder)
+  await checkDesktopRecovery(() => launch('recovery', true), origin, key, folder, otherKey)
 }

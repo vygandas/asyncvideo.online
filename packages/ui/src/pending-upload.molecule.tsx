@@ -8,6 +8,7 @@ interface PendingProps {
   onRetry: () => void
   onDownload: () => void
   onDiscard: () => void
+  onCancel?: () => void
 }
 export const PendingUpload = ({
   title,
@@ -18,12 +19,18 @@ export const PendingUpload = ({
   onRetry,
   onDownload,
   onDiscard,
+  onCancel,
 }: PendingProps) => (
   <div className="line panel pending">
     {warning ? <TriangleAlert /> : <Upload />}
     <div className="grow">
       {title}
       {warning ? <p role="alert">{warning}</p> : <small>{progress}</small>}
+      {onCancel && (
+        <button className="upload-cancel-button text" onClick={onCancel}>
+          Cancel server upload
+        </button>
+      )}
     </div>
     {isDownloadable && (
       <button className="upload-backup-button icon" aria-label="Save local copy" onClick={onDownload}>

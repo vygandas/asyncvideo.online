@@ -3,6 +3,7 @@ const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { createCaptureWindow } = require('./capture-window.cjs')
 const { setupPreferences } = require('./preferences.cjs')
+const { setupUpdates } = require('./updates.cjs')
 const connect = require('./connection.cjs')
 const index = join(__dirname, '../renderer/index.html')
 let window, selected, capture
@@ -81,6 +82,7 @@ const start = async () => {
     )
   })
   const preferences = setupPreferences(handle, show, send, capture)
+  setupUpdates(handle, window, preferences)
   window.on('hide', () => {
     if (!capture.isConcealed()) send('hide')
   })

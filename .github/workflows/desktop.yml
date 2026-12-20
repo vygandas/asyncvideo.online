@@ -1,5 +1,23 @@
 name: Desktop
-on: workflow_call
+on:
+  workflow_call:
+    secrets:
+      CSC_LINK:
+        required: false
+      CSC_KEY_PASSWORD:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_APP_SPECIFIC_PASSWORD:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_CLIENT_SECRET:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -8,29 +26,75 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-    timeout-minutes: 25
+    timeout-minutes: 65
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Set desktop version from release tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        working-directory: apps/desktop
-        shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
-      - run: pnpm dist:desktop
+      - name: Package unsigned development build
+        if: github.ref_type != 'tag'
+        run: pnpm dist:desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Build release renderer
+        if: github.ref_type == 'tag'
+        run: pnpm --filter @asyncvideo/desktop build
+      - name: Package AppImage
+        if: github.ref_type == 'tag' && runner.os == 'Linux'
+        env:
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+        run: pnpm --filter @asyncvideo/desktop release
+      - name: Sign and verify Windows installer
+        if: github.ref_type == 'tag' && runner.os == 'Windows'
+        env:
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_ENDPOINT: ${{ vars.AZURE_ENDPOINT }}
+          AZURE_ACCOUNT: ${{ vars.AZURE_ACCOUNT }}
+          AZURE_PROFILE: ${{ vars.AZURE_PROFILE }}
+          WIN_PUBLISHER_NAME: ${{ vars.WIN_PUBLISHER_NAME }}
+        shell: pwsh
+        run: |
+          pnpm --filter @asyncvideo/desktop release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          foreach ($file in @("Asyncvideo-$version.exe", "win-unpacked/Asyncvideo.exe")) {
+            $signature = Get-AuthenticodeSignature -FilePath "apps/desktop/dist/$file"
+            if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) { throw "Invalid Authenticode signature on $file" }
+            $name = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+            if ($name -ne $env:WIN_PUBLISHER_NAME) { throw "Unexpected publisher for $file" }
+          }
+      - name: Sign, notarize and verify both macOS architectures
+        if: github.ref_type == 'tag' && runner.os == 'macOS'
+        env:
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          pnpm --filter @asyncvideo/desktop release
+          bash scripts/verify-macos.sh
+      - name: Check packaged recorder
+        if: runner.os != 'Linux'
+        run: node scripts/smoke-desktop.mjs
       - name: Test Linux capture, system shortcuts and AppImage
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth xdotool ffmpeg desktop-file-utils
+          sh scripts/virtual-display.sh node scripts/smoke-desktop.mjs
+          sh scripts/virtual-display.sh pnpm exec node scripts/test-updater.mjs
           pnpm setup:local && pnpm db:up
           pnpm test:desktop
           pnpm test:appimage
@@ -42,3 +106,6 @@ jobs:
             apps/desktop/dist/*.AppImage
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.dmg
+            apps/desktop/dist/*.zip
+            apps/desktop/dist/*.blockmap
+            apps/desktop/dist/latest*.yml

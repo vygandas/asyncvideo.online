@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 version=$(node -p "require('./apps/desktop/package.json').version")
+if [ "${GITHUB_REF_TYPE:-}" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
 image="$PWD/apps/desktop/dist/Asyncvideo-$version.AppImage"
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { RecordingOptions } from './recording-options.molecule'
 import { CameraPlacement } from './camera-preview.container'
+import { UploadHealthStatus } from './upload-health.container'
 import { Controls } from './controls.organism'
 import { useRecorder, type RecorderProps } from './recorder.hook'
 
@@ -19,6 +20,7 @@ export const Recorder = (props: RecorderProps) => {
   const { isWhisperAvailable } = props
   const {
     camera,
+    captureBytes,
     isSavingSources,
     keepSources,
     isDesktopAudio,
@@ -102,6 +104,7 @@ export const Recorder = (props: RecorderProps) => {
   if (isActive)
     return (
       <div className="active-recorder">
+        <UploadHealthStatus captureBytes={captureBytes} />
         {(isDesktopAudio || isSavingSources) && (
           <small className="recording-mode-summary">
             {[isDesktopAudio && 'Desktop audio on', isSavingSources && 'Saving separate sources']
@@ -242,6 +245,7 @@ export const Recorder = (props: RecorderProps) => {
           )}
         </>
       )}
+      <UploadHealthStatus />
       <RecordingOptions
         isDisabled={state !== 'idle'}
         isDesktop={!!desktop}

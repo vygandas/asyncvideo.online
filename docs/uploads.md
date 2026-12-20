@@ -8,6 +8,29 @@ Use the server origin with an `Authorization: Bearer av_…` header. Keep the cr
 4. The last part queues processing. GET `/api/videos/{id}` until `status` becomes `ready` or `failed`. Retry a failed encode with POST `/api/videos/{id}/retry`. For an unlisted video the playable link is `{origin}/watch/{token}`.
 5. PUT JSON with a `text` field starting with `WEBVTT` to `/api/videos/{id}/captions` to attach subtitles. PATCH the video with a title or access change. Setting access rotates the token, even when choosing the same access mode. DELETE the video to withdraw it and queue cleanup.
 
+## Check storage and processing
+
+GET `/api/upload-status` with a browser session or device key. The response describes the signed-in account. Refresh it before a new upload and periodically while waiting for processing. The server checks limits again when it reserves a recording, so concurrent uploads can change the result.
+
+| Field | Meaning |
+| --- | --- |
+| `maxFileBytes` | Limit for each individual file, including private sources |
+| `quotaBytes` | Total account allocation |
+| `usedBytes` | Full sizes reserved for combined videos and originals, including incomplete uploads |
+| `availableBytes` | Bytes remaining for new reservations, floored at zero |
+| `queuedCount` | This account's queued and actively processing recordings |
+| `oldestQueuedSeconds` | Seconds since the oldest pending job entered the queue, zero when empty. Jobs already pending during upgrade use the recording creation time. |
+| `workerAgeSeconds` | Age of the latest deployment-wide worker heartbeat, or `null` if no worker is registered |
+| `isStalled` | No registered worker, latest heartbeat older than 45 seconds, or an expired processing lease for this account |
+
+Workers register on startup, report every ten seconds even while idle and unregister on graceful shutdown. A worker crash takes time to detect. The API's `/health` check can remain green during this interruption. If a recording is queued, keep its ID and local copy and restart the worker with the same database and storage settings. Processing resumes from server-side input without another upload.
+
+## Cancel an incomplete upload
+
+Stop sending parts and wait for outstanding requests to finish. DELETE `/api/videos/{id}/upload` cancels a recording while the combined file is still incomplete. HTTP 200 returns `{}`, releases the entire reservation immediately and queues all partial files for deletion. A retry of the original POST returns 410.
+
+If the last combined part committed first, cancellation returns 409 and keeps the recording, including when private sources are unfinished. Use the normal DELETE on `/api/videos/{id}` only when the owner explicitly chooses to delete the recording. A missing or unowned upload returns 404. An already retired ID returns 410. Never treat a network failure as confirmation of cancellation.
+
 ## Before sharing
 
 Keep the local copy until the combined file and every requested original have matching byte counts. The recorder compares captured time with the processed duration. It also checks the served VOD playlist and the transport packets of its first and last segments. Unlisted playback is checked without credentials. A final status read confirms the share token and access setting have not changed. These checks sample playback. They cannot detect every missing middle segment or guarantee future availability.

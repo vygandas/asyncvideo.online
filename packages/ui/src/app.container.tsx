@@ -4,15 +4,16 @@ import { api, message } from '@asyncvideo/api-client'
 
 import { readSession } from '@asyncvideo/api-client/session'
 import { type User } from '@asyncvideo/contracts/user.model'
-import { useEffect, useState } from 'react'
-import { Library } from './library.container'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { recordingScope } from './recording-scope.util'
+import { Recovery } from './recovery.container'
 import { SignIn } from './sign-in.container'
 import { dashboardApi } from './state/dashboard.api'
 import { store } from './state/dashboard.store'
 import { disconnect, watchChanges } from './state/socket.middleware'
 
 const recoveryKey = 'desktop-recovery-scope'
+const Library = lazy(async () => ({ default: (await import('./library.container')).Library }))
 const App = () => {
   const { data: brand = { name: 'Asyncvideo', logo: '', source: '' } } = dashboardApi.useBrandQuery(
     undefined,
@@ -25,7 +26,13 @@ const App = () => {
   })
   const [user, setUser] = useState<User>()
   const [isLoading, setLoading] = useState(true)
+  const [isSlow, setSlow] = useState(false)
+  const [recoveryScope, setRecoveryScope] = useState<string>()
   const [error, setError] = useState('')
+  const forgetRecovery = () => {
+    localStorage.removeItem(recoveryKey)
+    setRecoveryScope(undefined)
+  }
   const acceptSession = ({ connection, user }: Awaited<ReturnType<typeof readSession>>) => {
     if (connection) setConnection(connection)
     if (desktop && connection && user)
@@ -33,13 +40,27 @@ const App = () => {
     setUser(user ?? undefined)
   }
   useEffect(() => {
-    void readSession()
-      .then(acceptSession)
+    const restore = async () => {
+      const saved = desktop && localStorage.getItem(recoveryKey)
+      if (desktop && saved) {
+        const { server } = await desktop.state()
+        const isCurrent = !server || saved.startsWith(server + '#')
+        if (isCurrent) setRecoveryScope(saved)
+        if (!isCurrent) forgetRecovery()
+      }
+      acceptSession(await readSession())
+    }
+    const timer = window.setTimeout(() => setSlow(true), 2500)
+    void restore()
       .catch((e) => {
-        if (desktop && (e.status === 401 || e.status === 403)) localStorage.removeItem(recoveryKey)
+        if (desktop && (e.status === 401 || e.status === 403)) forgetRecovery()
         if (desktop || e.status !== 401) setError(message(e))
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        clearTimeout(timer)
+        setLoading(false)
+      })
+    return () => clearTimeout(timer)
   }, [])
   useEffect(() => {
     if (!user) return
@@ -50,28 +71,36 @@ const App = () => {
   }, [user, connection.server])
   const logout = async () => {
     if (desktop) await desktop.disconnect()
-    if (desktop) localStorage.removeItem(recoveryKey)
+    if (desktop) forgetRecovery()
     if (!desktop) await api('/logout', 'POST')
     setError('')
     setUser(undefined)
   }
+  const reconnect = async () => {
+    if (desktop) forgetRecovery()
+    acceptSession(await readSession())
+  }
+  if (isLoading && isSlow && recoveryScope)
+    return (
+      <main className="desktop">
+        <p role="status">Connecting to your server…</p>
+        <Recovery key={recoveryScope} scope={recoveryScope} isOffline />
+      </main>
+    )
   if (isLoading) return null
   return user ? (
-    <Library
-      key={user.id}
-      user={user}
-      brand={brand}
-      setBrand={() => store.dispatch(dashboardApi.util.invalidateTags(['Brand']))}
-      connection={connection}
-      logout={logout}
-    />
+    <Suspense fallback={<p role="status">Opening your library…</p>}>
+      <Library
+        key={user.id}
+        user={user}
+        brand={brand}
+        setBrand={() => store.dispatch(dashboardApi.util.invalidateTags(['Brand']))}
+        connection={connection}
+        logout={logout}
+      />
+    </Suspense>
   ) : (
-    <SignIn
-      done={() => readSession().then(acceptSession)}
-      brand={brand}
-      error={error}
-      recoveryScope={desktop ? localStorage.getItem(recoveryKey) : undefined}
-    />
+    <SignIn done={reconnect} brand={brand} error={error} recoveryScope={recoveryScope} />
   )
 }
 export default App

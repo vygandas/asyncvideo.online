@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import * as storage from '@asyncvideo/core/storage'
 import { render } from './render.ts'
+import { registerWorker } from './heartbeat.service.ts'
 
 import { queryText } from '@asyncvideo/core/query'
 const claimQuery = queryText(new URL('./sql/claim.sql', import.meta.url))
@@ -66,6 +67,7 @@ export class VideoWorker {
 
   async run() {
     await migrate()
+    const unregister = await registerWorker()
     console.log('Worker ready')
     let maintenance = 0
     while (!isStopping) {
@@ -74,6 +76,7 @@ export class VideoWorker {
           await db.query(
             'DELETE FROM credentials WHERE expires<now(); DELETE FROM passes WHERE expires<now(); DELETE FROM socket_tickets WHERE expires<now()',
           )
+          await db.query("DELETE FROM worker_heartbeats WHERE last_seen<now()-interval '1 hour'")
           maintenance = Date.now() + 3600000
         }
         if (!(await this.processNext())) await sleep(900)
@@ -82,6 +85,10 @@ export class VideoWorker {
         await sleep(3000)
       }
     }
-    await db.end()
+    try {
+      await unregister()
+    } finally {
+      await db.end()
+    }
   }
 }

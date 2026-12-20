@@ -12,6 +12,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { oauthFixture } from './oauth.ts'
 import { waitForPurge } from './wait-for-purge.util.ts'
+import { checkCancellation, checkLastPartRace, checkQueue, readUploadStatus } from './upload-status.ts'
 
 test(
   'interrupted upload, independent workers, playback and access controls',
@@ -42,7 +43,7 @@ test(
       USER_QUOTA_MB: '512',
       MAX_UPLOAD_MB: '256',
     }
-    const { request, waitUntilReady, stop } = startTestApi(env)
+    const { request, waitUntilReady, stop, startWorkers, stopWorkers } = startTestApi(env)
     t.after(async () => {
       await stop()
       await db.query('DROP SCHEMA ' + schema + ' CASCADE')
@@ -64,6 +65,12 @@ test(
     assert.equal(resultSchema.properties.views.type, 'integer')
     assert.ok(resultSchema.properties.status.examples.length)
     assert.ok(spec.paths['/api/videos'].post.responses[410])
+    const statusSchema =
+      spec.paths['/api/upload-status'].get.responses[200].content['application/json'].schema
+    assert.ok(statusSchema.properties.workerAgeSeconds.description)
+    assert.ok(statusSchema.required.includes('isStalled'))
+    const cancellation = spec.paths['/api/videos/{video}/upload'].delete.responses
+    for (const code of [200, 404, 409, 410]) assert.ok(cancellation[code])
     const admin = (await request('login', 'POST', '', { email, password })).headers
       .get('set-cookie')!
       .split(';')[0]
@@ -102,6 +109,10 @@ test(
     const source = await readFile(file)
     assert.ok(source.length > CHUNK_SIZE)
     await checkSourceStorage(request, key, admin, source, schema)
+    assert.equal((await readUploadStatus(request, key)).isStalled, false)
+    await stopWorkers()
+    const cancelled = await checkCancellation(request, key, admin, source)
+    await checkLastPartRace(request, key, origin)
     const payload = { id: crypto.randomUUID(), title: 'QA video', size: source.length }
     const path = 'videos/' + payload.id
     await request('videos', 'POST', key, payload)
@@ -114,6 +125,8 @@ test(
     for (let offset = resume.received; offset < source.length; offset += CHUNK_SIZE) {
       await request(path + '/parts/' + offset, 'PUT', key, source.subarray(offset, offset + CHUNK_SIZE))
     }
+    await checkQueue(request, key, admin, origin, path)
+    startWorkers()
     let video
     for (let i = 0; i < 100; i++) {
       video = await (await request(path, 'GET', key)).json()
@@ -121,6 +134,14 @@ test(
       await delay(300)
     }
     assert.equal(video.status, 'ready')
+    const restored = await readUploadStatus(request, key)
+    assert.equal(restored.isStalled, false)
+    assert.notEqual(restored.workerAgeSeconds, null)
+    assert.equal(restored.queuedCount, 0)
+    assert.equal(restored.oldestQueuedSeconds, 0)
+    await request(path + '/upload', 'DELETE', key, undefined, 409)
+    await waitForPurge(schema, cancelled.id)
+    await request('videos', 'POST', key, cancelled, 410)
     assert.deepEqual(video.originalList, [])
     await request(path + '/originals/screen', 'GET', key, undefined, 404)
     assert.ok(Math.abs(video.duration - 10) < 0.2)
@@ -143,7 +164,14 @@ test(
     await oauth.check(origin)
     if (process.env.RUN_NATIVE)
       await (await import('./native-linux.ts')).nativeCapture(origin, key, folder)
-    if (process.env.RUN_DESKTOP) await (await import('./desktop.ts')).desktopCheck(origin, key, folder)
+    if (process.env.RUN_DESKTOP) {
+      const other = await (await request('keys', 'POST', admin, { name: 'Second device' })).json()
+      try {
+        await (await import('./desktop.ts')).desktopCheck(origin, key, folder, other.key)
+      } finally {
+        await request('keys/' + other.id, 'DELETE', admin)
+      }
+    }
     if (process.env.RUN_BROWSER)
       await (
         await import('./browser.ts')

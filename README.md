@@ -43,13 +43,21 @@ In **Users**, create accounts for other members. In **API keys**, choose the acc
 
 | Platform | Release target |
 | --- | --- |
-| Linux | AppImage |
-| Windows | NSIS installer |
-| macOS | DMG |
+| Linux x64 | AppImage with signed checksums |
+| Windows x64 | Authenticode-signed NSIS installer |
+| macOS Intel and Apple silicon | Signed and notarized DMG and ZIP |
+
+These are targets for [signed releases](docs/releases.md). A maintainer needs to configure signing credentials before publishing the first one. In an installed release, opt in to GitHub update checks under **Preferences**. Choose **Download** when an update is available, then **Restart and install** after recording and uploading finish. Development builds and extracted AppImages require manual updates.
 
 Each [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) builds development packages on native GitHub Actions runners. Sign in to GitHub, open a successful run and download the artifact for your operating system. Development builds are unsigned. The server artifact for Linux x64 contains the tested Docker image. See [offline installation](docs/hosting.md#prebuilt-server-image). Tagged releases also publish the server image.
 
 While the recorder is running, press **Ctrl + Shift + Space** to bring it forward. Use **Command + Shift + Space** on macOS. Open **Preferences** to assign another combination or change what happens when you close the window. See [desktop setup](docs/desktop.md) for running from source, OS permissions, local captions and release checks.
+
+## When an upload is interrupted
+
+**My videos** shows available server storage, the per-file limit and the processing queue. If the worker stops, the app shows a warning. A queued upload continues when a worker returns. **Cancel server upload** releases the space reserved for an unfinished video and keeps the local copy. **Discard local copy** deletes files on this device only.
+
+If the server is offline, you can [export the files](docs/desktop.md#save-files-while-offline) from the desktop connection screen after restarting. Anyone using the same operating system profile can save the last connected account's local files until you disconnect.
 
 ## How a recording reaches a viewer
 

@@ -1,7 +1,7 @@
 import { originals } from '@asyncvideo/contracts/original.model'
 import { appendPart } from './upload.service.ts'
 import { CaptionsDto, EditDto, UploadDto } from '@asyncvideo/contracts/request.dto'
-import { db, settings, transaction } from '@asyncvideo/core'
+import { db, transaction } from '@asyncvideo/core'
 import { hashPassword } from '@asyncvideo/core/password'
 import {
   BadRequestException,
@@ -21,13 +21,14 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import { identify } from './auth.service.ts'
+import { maxFileBytes, uploadStatus } from './upload-status.service.ts'
 
 import { id } from '@asyncvideo/contracts/schemas'
 import { queryText } from '@asyncvideo/core/query'
 const videoFieldsQuery = queryText(new URL('./sql/video-fields.sql', import.meta.url))
 const fields = videoFieldsQuery
-const quota = queryText(new URL('./sql/quota.sql', import.meta.url))
 const previousUpload = queryText(new URL('./sql/previous-upload.sql', import.meta.url))
+const lockOwner = 'SELECT id FROM users WHERE id=$1 FOR UPDATE'
 const retired = 'This recording was deleted. Its upload cannot be resumed.'
 
 const owned = async (owner: string, video: string) => {
@@ -65,16 +66,12 @@ export class Videos {
     if (owner && owner !== user.id)
       throw new BadRequestException('Account changed. Reconnect as the recording owner.')
     await transaction(async (client) => {
-      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user.id])
+      await client.query(lockOwner, [user.id])
       const {
         rows: [previous],
       } = await client.query(previousUpload, [video])
       if (previous?.deleted) throw new GoneException(retired)
-      if (
-        [size, ...originalList.map((item) => item.size)].some(
-          (bytes) => bytes > settings.MAX_UPLOAD_MB * 1048576,
-        )
-      )
+      if ([size, ...originalList.map((item) => item.size)].some((bytes) => bytes > maxFileBytes))
         throw new PayloadTooLargeException('Recording exceeds the server upload limit')
       if (previous) {
         if (previous.owner !== user.id || Number(previous.size) !== size) throw new ConflictException()
@@ -91,12 +88,9 @@ export class Videos {
           throw new ConflictException('Different original files already reserved')
         return
       }
-      const {
-        rows: [{ used }],
-      } = await client.query(quota, [user.id])
+      const { availableBytes } = await uploadStatus(user.id, client)
       const total = originalList.reduce((sum, item) => sum + item.size, size)
-      if (Number(used) + total > settings.USER_QUOTA_MB * 1048576)
-        throw new PayloadTooLargeException('Your storage quota is full')
+      if (total > availableBytes) throw new PayloadTooLargeException('Your storage quota is full')
       const created = await client.query(
         'INSERT INTO videos(id,title,size,owner,originals) VALUES($1,$2,$3,$4,$5)',
         [video, title, size, user.id, JSON.stringify(reservedList)],
@@ -156,6 +150,25 @@ export class Videos {
       [id(video), user.id],
     )
     return owned(user.id, video)
+  }
+  @Delete(':video/upload')
+  async cancel(@Req() req: Request, @Param('video') video: string) {
+    const user = await identify(req)
+    const recording = id(video)
+    return transaction(async (client) => {
+      await client.query(lockOwner, [user.id])
+      const result = await client.query(
+        "UPDATE videos SET deleted=true WHERE id=$1 AND owner=$2 AND NOT deleted AND status='uploading' AND received<size",
+        [recording, user.id],
+      )
+      if (result.rowCount) return {}
+      const {
+        rows: [previous],
+      } = await client.query(previousUpload, [recording])
+      if (previous?.deleted) throw new GoneException(retired)
+      if (previous?.owner !== user.id) throw new NotFoundException()
+      throw new ConflictException('The combined upload is complete. The recording was kept.')
+    })
   }
   @Delete(':video')
   async remove(@Req() req: Request, @Param('video') video: string) {

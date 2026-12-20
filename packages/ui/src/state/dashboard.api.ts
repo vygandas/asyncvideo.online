@@ -1,6 +1,7 @@
 import { api, ApiError, message } from '@asyncvideo/api-client'
 import { brandSchema, type Brand } from '@asyncvideo/contracts/brand.model'
 import { deviceSchema, type Device } from '@asyncvideo/contracts/device.model'
+import { uploadStatusSchema, type UploadStatus } from '@asyncvideo/contracts/upload-status.model'
 import { userSchema, type User } from '@asyncvideo/contracts/user.model'
 import { videoSchema, type Video } from '@asyncvideo/contracts/video.model'
 import { createApi } from '@reduxjs/toolkit/query/react'
@@ -17,6 +18,11 @@ export const dashboardApi = createApi({
   },
   tagTypes: tagList,
   endpoints: (builder) => ({
+    uploadStatus: builder.query<UploadStatus, void>({
+      query: () => '/upload-status',
+      transformResponse: (data: unknown) => uploadStatusSchema.parse(data),
+      providesTags: ['Videos'],
+    }),
     videos: builder.query<Video[], void>({
       query: () => '/videos',
       transformResponse: (data: unknown) => videoSchema.array().parse(data),

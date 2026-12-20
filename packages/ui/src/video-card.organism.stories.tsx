@@ -27,3 +27,11 @@ export const Processing: Story = {
     onRetry: fn(),
   },
 }
+
+export const Unfinished: Story = {
+  args: {
+    ...Processing.args,
+    video: { ...Processing.args.video, status: 'uploading' },
+    onCancel: fn(),
+  },
+}

@@ -33,7 +33,7 @@ export const checkTiming = (input: Buffer, elapsed: number, isCombined: boolean)
   if (isCombined) assert.ok(Math.abs(endList[0] - endList[1]) < 0.25)
 }
 
-const startCapture = async (recorder: Page, title: string) => {
+export const startCapture = async (recorder: Page, title: string) => {
   await recorder.getByLabel('Video title').fill(title)
   await recorder.getByLabel('Keep separate sources').check()
   await recorder.getByLabel('Desktop audio', { exact: true }).check()

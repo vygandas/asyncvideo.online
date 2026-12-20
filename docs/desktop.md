@@ -80,6 +80,12 @@ All active tracks start, pause, resume and stop together. They use independent e
 
 Separate files use extra processing power, local storage, bandwidth and server quota. **Stop & share** queues all files locally before upload. If an upload pauses, use the backup buttons to save a copy or reconnect with the same account to resume. After upload, open **My videos → Manage video → Original files**. Only the owner can download through the app, including from devices with that account's API keys. Deleting the video deletes its sources too. Recordings made with the setting off cannot recover hidden screen pixels or the full camera frame.
 
+## Storage and upload limits
+
+**My videos** and the recorder show how much server storage is available and the maximum size for each file. During capture, the recorder adds up the combined recording and any separate inputs. At 85% of the available space or a file limit, the recorder shows a warning. During hidden capture, hover over the tray icon where your desktop supports tooltips. These estimates depend on the most recent response from your server. Other uploads can use the remaining space.
+
+Stop soon after a warning and save the local files if they exceed a limit. Use **Cancel server upload** to release an unfinished reservation. You can still save the files on this device. **Discard local copy** removes the files from the device and leaves any server reservation in place. If processing is delayed, leave the recording in the queue while an administrator checks the worker.
+
 ## Incomplete recordings
 
 If an encoder stops unexpectedly or a device disconnects, the recorder keeps the available files on this device for recovery. In **My videos**, use the download button for the combined file and **Save screen**, **Save camera**, or the audio buttons for each available input. Check those files before discarding the local copy. You can upload a saved video through the web dashboard.
@@ -92,9 +98,15 @@ The recorder requests a chunk of media about once a second from each encoder. It
 
 Choose **Save combined** for the shareable video and save each available source separately. Check the files before choosing **Discard draft**. Drafts never upload automatically. To share one after review, upload the saved video explicitly.
 
-On desktop, the connection screen also offers export for the last connected account, even if the device key was only kept in memory. Anyone with access to that operating system profile can use those buttons. **Disconnect** removes this shortcut. Use separate operating system accounts on a shared device.
-
 An interruption before the first successful write can leave no footage. Delayed encoders, storage pressure or a crash can lose recent frames. The recorder removes incomplete trailing WebM blocks when exporting a draft. Other media formats may require repair. If a local write fails, recording stops and the app attempts backup downloads. Allow downloads, free disk space and check the available files before recording again. Clearing site data or deleting the profile removes local backups.
+
+## Save files while offline
+
+After **Stop & share**, a recording can still be waiting for upload or playback checks. Open **My videos** to save a local copy. If the server is unavailable or your device key was only kept in memory, reopen the desktop app in the same operating system profile. The connection screen offers **Save combined** and a separate button for each available input. Interrupted drafts also appear here.
+
+Saving files leaves the upload queue intact. Reconnect to the same server and account to resume a pending upload under its original ID. A recording held for review keeps its warning. The connection screen cannot publish or discard recordings.
+
+Anyone using the same operating system profile can export local files for the last connected account. **Disconnect** removes that shortcut. Connecting to a different account changes which files are visible. Use separate operating system accounts on shared devices.
 
 ## Optional local captions
 

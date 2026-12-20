@@ -4,7 +4,7 @@ import { recoverWebm } from './recover-webm.util'
 import { recordingStore } from './recording-store.util'
 
 const lockName = (id: string) => 'asyncvideo-recording-' + id
-const trackList: DraftTrack[] = ['combined', ...sourceKind.options]
+export const recordingTrackList: DraftTrack[] = ['combined', ...sourceKind.options]
 
 const acquire = (id: string) =>
   new Promise<() => void>((resolve, reject) => {
@@ -27,7 +27,9 @@ export const startDraft = async (scope: string, title: string) => {
         const tx = db.transaction(['drafts', 'chunks'], 'readwrite', { durability: 'strict' })
         const isFirst = !draft.trackList.includes(track)
         if (isFirst)
-          draft.trackList = trackList.filter((item) => item === track || draft.trackList.includes(item))
+          draft.trackList = recordingTrackList.filter(
+            (item) => item === track || draft.trackList.includes(item),
+          )
         await Promise.all([
           isFirst && tx.objectStore('drafts').put(draft),
           tx.objectStore('chunks').add(blob, [draft.id, track, sequence++]),

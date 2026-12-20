@@ -32,3 +32,13 @@ export const SourcesOnly: Story = {
     warning: 'The video encoder stopped unexpectedly. Save the available files locally.',
   },
 }
+
+export const InterruptedTransfer: Story = {
+  args: { isPaused: true, progress: 'Offline · retrying shortly', onCancel: fn() },
+}
+export const Cancelled: Story = {
+  args: {
+    isPaused: true,
+    warning: 'Server upload cancelled. Your local files are still available to save.',
+  },
+}

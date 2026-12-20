@@ -20,3 +20,16 @@ export const Interrupted: Story = {}
 export const Offline: Story = {
   args: { trackList: ['combined'], onDiscard: undefined },
 }
+export const PausedUpload: Story = {
+  args: {
+    description: 'Upload paused. Connect to the same account to resume.',
+    onDiscard: undefined,
+  },
+}
+export const HeldSources: Story = {
+  args: {
+    description: 'An encoder produced an empty file. Save the available files locally.',
+    trackList: ['screen', 'camera', 'microphone'],
+    onDiscard: undefined,
+  },
+}

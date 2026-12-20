@@ -3,6 +3,11 @@ const invoke =
   (name) =>
   (...argumentList) =>
     ipcRenderer.invoke(name, ...argumentList)
+const listen = (name) => (listener) => {
+  const handler = (_, value) => listener(value)
+  ipcRenderer.on(name, handler)
+  return () => ipcRenderer.removeListener(name, handler)
+}
 contextBridge.exposeInMainWorld('recorder', {
   state: invoke('state'),
   connect: invoke('connect'),
@@ -14,13 +19,13 @@ contextBridge.exposeInMainWorld('recorder', {
   open: invoke('open'),
   preferences: invoke('preferences'),
   configure: invoke('configure'),
+  updateBusy: invoke('updateBusy'),
+  captureWarning: invoke('captureWarning'),
+  update: invoke('update'),
+  onUpdate: listen('updateStatus'),
   recording: invoke('recording'),
   transcribe: invoke('transcribe'),
   sources: invoke('sources'),
   choose: (id) => ipcRenderer.send('choose', id),
-  onShortcut(listener) {
-    const handler = (_, command) => listener(command)
-    ipcRenderer.on('shortcut', handler)
-    return () => ipcRenderer.removeListener('shortcut', handler)
-  },
+  onShortcut: listen('shortcut'),
 })

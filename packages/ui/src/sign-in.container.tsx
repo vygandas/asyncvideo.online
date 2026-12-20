@@ -3,7 +3,7 @@ import { api, message } from '@asyncvideo/api-client'
 
 import type { Brand } from '@asyncvideo/contracts/brand.model'
 import { ArrowRight, Eye, EyeOff, Server } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Landscape } from './landscape.atom'
 import { RecorderPreferences } from './preferences.container'
 import { Recovery } from './recovery.container'
@@ -20,6 +20,9 @@ export const SignIn = ({ brand, done, recoveryScope, error: initial = '' }: Sign
   const [error, setError] = useState(initial)
   const [isVisible, show] = useState(false)
   const [isBusy, setBusy] = useState(false)
+  useEffect(() => {
+    void desktop?.updateBusy(isBusy).catch(() => setError('Could not update recorder activity.'))
+  }, [isBusy])
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)

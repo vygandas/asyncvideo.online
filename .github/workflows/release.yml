@@ -7,6 +7,15 @@ permissions:
 jobs:
   desktop:
     uses: ./.github/workflows/desktop.yml
+    secrets:
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
   publish:
     needs: desktop
     runs-on: ubuntu-latest
@@ -15,10 +24,20 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           merge-multiple: true
           path: builds
+      - name: Verify release inventory and sign updates
+        env:
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          node scripts/sign-release.mjs
+          cd builds
+          sha256sum --check SHA256SUMS
       - name: Build and publish the server image
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,5 +49,5 @@ jobs:
             -t "$image:$GITHUB_REF_NAME" .
           docker push "$image:$GITHUB_REF_NAME"
           cd builds
-          sha256sum ./*.AppImage ./*.exe ./*.dmg > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --notes "Server image: $image:$GITHUB_REF_NAME. Desktop builds are unsigned." ./*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --notes "Server image $image:$GITHUB_REF_NAME. See docs/releases.md for installer verification." ./*
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

@@ -8,8 +8,17 @@ interface CardProps {
   onEdit: () => void
   onRetry: () => void
   onCopy: () => void
+  onCancel?: () => void
 }
-export const VideoCard = ({ video, isCompact, onPlay, onEdit, onCopy, onRetry }: CardProps) => (
+export const VideoCard = ({
+  video,
+  isCompact,
+  onPlay,
+  onEdit,
+  onCopy,
+  onRetry,
+  onCancel,
+}: CardProps) => (
   <article className="video-card">
     {!isCompact && (
       <button
@@ -59,6 +68,11 @@ export const VideoCard = ({ video, isCompact, onPlay, onEdit, onCopy, onRetry }:
             video.status
           )}
         </small>
+        {onCancel && (
+          <button className="upload-cancel-button text" onClick={onCancel}>
+            Cancel server upload
+          </button>
+        )}
       </div>
       {video.status === 'ready' && video.access !== 'private' && (
         <button

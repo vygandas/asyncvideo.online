@@ -2,6 +2,7 @@ import type { CaptureReport } from './capture-report.interface'
 import { durationWarning } from './duration-warning.util'
 import { desktop } from '@asyncvideo/api-client/desktop'
 import { api, ApiError, copy, message, watchPath } from '@asyncvideo/api-client'
+import { emptySchema } from '@asyncvideo/contracts/response.schema'
 import { checkMedia } from '@asyncvideo/api-client/check-media'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { userSchema } from '@asyncvideo/contracts/user.model'
@@ -34,6 +35,8 @@ export const useOutbox = (
   notify: (s: string) => void,
 ) => {
   const scope = recordingScope(server, owner)
+  const [isRestoring, setRestoring] = useState(true)
+  const [captionCount, setCaptionCount] = useState(0)
   const [pendingList, setPending] = useState<Pending[]>([])
   const [progress, setProgress] = useState<Record<string, string>>({})
   const running = useRef(new Set<string>())
@@ -112,6 +115,7 @@ export const useOutbox = (
       isVerifying = false
       if (job.isTranscribing) {
         notify('Creating captions on this device…')
+        setCaptionCount((count) => count + 1)
         speech = speech
           .then(() => captions(job))
           .then(() => {
@@ -119,6 +123,7 @@ export const useOutbox = (
             refresh()
           })
           .catch(() => notify('Caption generation failed. Your recording is playable.'))
+          .finally(() => setCaptionCount((count) => count - 1))
       }
       if (video.access !== 'private') {
         try {
@@ -182,7 +187,10 @@ export const useOutbox = (
       setPending(jobList)
       jobList.forEach((job) => restoreJob(job))
     }
-    const reconnect = () => void restore().catch(restoreFailed)
+    const reconnect = () =>
+      void restore()
+        .catch(restoreFailed)
+        .finally(() => setRestoring(false))
     reconnect()
     window.addEventListener('online', reconnect)
     return () => {
@@ -229,7 +237,24 @@ export const useOutbox = (
       if (!lock) throw Error('An upload is already in progress. Try again when it stops.')
       await remove(id)
     })
-  return { enqueue, pendingList, progress, retry, remove: discard, scope }
+  const cancel = async (id: string) => {
+    try {
+      emptySchema.parse(await api('/videos/' + id + '/upload', 'DELETE'))
+    } catch (reason) {
+      if (!(reason instanceof ApiError) || reason.status !== 410) {
+        refresh()
+        throw reason
+      }
+    }
+    refresh()
+    await navigator.locks.request('asyncvideo-upload-' + id, async () => {
+      const job = await (await recordingStore()).get('outbox', id)
+      if (!job || job.scope !== scope) return forget(id)
+      await hold(job, 'Server upload cancelled. Your local files are still available to save.')
+    })
+  }
+  const isBusy = isRestoring || captionCount > 0 || pendingList.some((job) => !job.warning)
+  return { enqueue, pendingList, progress, retry, remove: discard, scope, cancel, isBusy }
 }
 
 export const download = (job: Pick<Pending, 'title' | 'blob'>, source?: RecordedSource) => {

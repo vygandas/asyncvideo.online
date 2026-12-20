@@ -24,6 +24,7 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 
 import { queryText } from '@asyncvideo/core/query'
+import { uploadStatus } from './upload-status.service.ts'
 const devicesQuery = queryText(new URL('./sql/devices.sql', import.meta.url))
 @Controller('api')
 export class Accounts {
@@ -62,6 +63,10 @@ export class Accounts {
   }
   @Get('me') me(@Req() req: Request) {
     return identify(req)
+  }
+  @Get('upload-status')
+  async status(@Req() req: Request) {
+    return uploadStatus((await identify(req)).id)
   }
 
   @Get('users')

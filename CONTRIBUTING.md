@@ -69,6 +69,6 @@ Inspect the screenshots in *test-results/* and click through the affected screen
 
 ## Releases
 
-A `vX.Y.Z` tag starts the [release workflow](.github/workflows/release.yml). It builds AppImage, NSIS and DMG packages on native runners, publishes the corresponding server image to GHCR, and attaches installers and checksums to a GitHub release. The registry name follows the repository name. Check public package visibility before announcing a release. Desktop signing and macOS notarization require release credentials and are not configured here. Keep the exact corresponding source available with each release.
+Branch builds are unsigned development packages. The [release guide](docs/releases.md) covers the credentials and verification steps for a stable `vX.Y.Z` tag. The [release workflow](.github/workflows/release.yml) checks the platform packages, signs the update manifest and checksums, and publishes the installers and corresponding server image. Keep the matching source available and confirm the registry package is public before announcing a release.
 
 Report suspected security problems privately to the repository maintainers. Avoid posting private recordings, access keys or share URLs in issues.

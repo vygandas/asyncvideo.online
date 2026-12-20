@@ -32,7 +32,7 @@ const state = () => ({
 const request = async (path, method = 'GET', body, config = connection) => {
   if (!config) throw Error('Connect a server first')
   if (
-    !/^\/(me|events|videos(?:\/[a-f0-9-]{36}(?:\/(?:(?:originals\/(?:screen|camera|microphone|desktop)\/)?parts\/\d+|captions|retry))?)?)$/.test(
+    !/^\/(me|events|upload-status|videos(?:\/[a-f0-9-]{36}(?:\/(?:(?:originals\/(?:screen|camera|microphone|desktop)\/)?parts\/\d+|captions|retry|upload))?)?)$/.test(
       path,
     )
   )

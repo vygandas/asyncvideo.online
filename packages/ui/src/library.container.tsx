@@ -7,7 +7,7 @@ import type { Brand } from '@asyncvideo/contracts/brand.model'
 import type { User } from '@asyncvideo/contracts/user.model'
 import type { Video } from '@asyncvideo/contracts/video.model'
 import { Video as Camera, Check, Upload } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Analytics } from './analytics.container'
 import { Branding } from './branding.container'
 import { Empty } from './empty.molecule'
@@ -20,6 +20,7 @@ import { dashboardApi } from './state/dashboard.api'
 import { VideoCard } from './video-card.organism'
 import { VideoSettings } from './video-settings.container'
 
+import { UploadHealthStatus } from './upload-health.container'
 import { UploadVideo } from './upload.container'
 import { Admin } from './admin.container'
 import { download, useOutbox } from './outbox.hook'
@@ -63,6 +64,20 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   }
 
   const outbox = useOutbox(connection.server, user.id, refresh, notify)
+  const isUpdateBlocked = isBusy || isUploadOpen || outbox.isBusy
+  const reportFailure = useEffectEvent((reason: unknown) => notify(message(reason)))
+  useEffect(() => {
+    void desktop?.updateBusy(isUpdateBlocked).catch(reportFailure)
+  }, [isUpdateBlocked])
+  const cancelUpload = (id: string) => {
+    if (
+      !confirm(
+        'Cancel the unfinished upload and release its server storage? Local files will stay on this device.',
+      )
+    )
+      return
+    void outbox.cancel(id).catch((reason) => notify(message(reason)))
+  }
   const recorderProps = { scope: connection.server + ':' + user.id, draftScope: outbox.scope, notify }
   const save = async (
     blob: Blob,
@@ -152,6 +167,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
         )}
         {(!desktop || !isRecorderOpen) && page === 'My videos' ? (
           <>
+            <UploadHealthStatus />
             <Filters
               search={search}
               sort={sort}
@@ -176,8 +192,18 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
                     isPaused={isPaused}
                     onDownload={() => download(job)}
                     onRetry={() => void outbox.retry(job)}
+                    onCancel={
+                      !job.warning &&
+                      videoList.some((item) => item.id === job.id && item.status === 'uploading')
+                        ? () => cancelUpload(job.id)
+                        : undefined
+                    }
                     onDiscard={() => {
-                      if (confirm('Discard this local recording and all its local source files?'))
+                      if (
+                        confirm(
+                          'Discard this local recording and its source files? This will not cancel an unfinished upload on the server.',
+                        )
+                      )
                         void outbox.remove(job.id).catch((error) => notify(message(error)))
                     }}
                   />
@@ -204,6 +230,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
                   video={video}
                   isCompact={!!desktop}
                   onPlay={() => open(video)}
+                  onCancel={video.status === 'uploading' ? () => cancelUpload(video.id) : undefined}
                   onCopy={() =>
                     void copy(connection.server + watchPath(video))
                       .then(() => notify('Link copied'))

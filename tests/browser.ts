@@ -1,3 +1,4 @@
+import { checkUploadControls } from './upload-controls.ts'
 import { checkOutbox } from './outbox.ts'
 import { checkCaptureGuards } from './capture-guard'
 import { checkRecovery } from './recovery'
@@ -112,6 +113,7 @@ export const checkBrowser = async (
     await checkSeparateSources(page, origin)
     await page.reload()
     await checkOutbox(page, origin, source, schema)
+    await checkUploadControls(page, origin, source)
     await checkCaptureGuards(page)
     await checkRecovery(page)
     assert.deepEqual(errorList, [])

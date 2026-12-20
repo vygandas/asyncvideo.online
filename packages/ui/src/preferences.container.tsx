@@ -1,5 +1,7 @@
 import { desktop } from '@asyncvideo/api-client/desktop'
 import type { Preferences } from '@asyncvideo/api-client/preferences.interface'
+import type { UpdateStatus } from '@asyncvideo/api-client/update-status.interface'
+import { DesktopUpdates } from './desktop-updates.container'
 import { Settings2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Shortcut } from './shortcut.molecule'
@@ -14,11 +16,17 @@ export const RecorderPreferences = ({ isBusy = false }: PreferencesProps) => {
   const [draft, setDraft] = useState<Preferences>()
   const [error, setError] = useState('')
   const [isSaving, setSaving] = useState(false)
+  const [updates, setUpdates] = useState<UpdateStatus | null>(null)
   useEffect(() => {
+    void desktop
+      ?.update('status')
+      .then(setUpdates)
+      .catch(() => setError('Could not check update settings.'))
     void desktop
       ?.preferences()
       .then(setSaved)
       .catch(() => setError('Could not read recorder settings.'))
+    return desktop?.onUpdate(setUpdates)
   }, [])
   if (!desktop) return null
   const isUnavailable = Boolean(saved?.shortcut && !saved.isShortcutActive)
@@ -41,7 +49,7 @@ export const RecorderPreferences = ({ isBusy = false }: PreferencesProps) => {
     if (!draft || !desktop) return
     setSaving(true)
     try {
-      setSaved(await desktop.configure(draft.shortcut, draft.isTrayEnabled))
+      setSaved(await desktop.configure(draft.shortcut, draft.isTrayEnabled, draft.isAutomatic))
       setDraft(undefined)
       setError('')
     } catch (reason) {
@@ -67,12 +75,14 @@ export const RecorderPreferences = ({ isBusy = false }: PreferencesProps) => {
         onClick={() => setDraft(saved)}
       >
         <Settings2 />
-        {(isUnavailable || error) && <span className="preferences-warning" />}
+        {(isUnavailable || error || updates?.phase === 'available' || updates?.phase === 'ready') && (
+          <span className="preferences-warning" />
+        )}
       </button>
       {draft && (
         <Modal
           title="Preferences"
-          isBusy={isSaving}
+          isBusy={isSaving || updates?.phase === 'installing'}
           close={() => {
             setDraft(undefined)
             setError('')
@@ -111,6 +121,15 @@ export const RecorderPreferences = ({ isBusy = false }: PreferencesProps) => {
                 Stop and share <kbd>{formatShortcut('CommandOrControl+Shift+S')}</kbd>
               </div>
             </div>
+            {updates && (
+              <DesktopUpdates
+                state={updates}
+                version={draft.version}
+                isAutomatic={draft.isAutomatic}
+                onChange={(isAutomatic) => setDraft({ ...draft, isAutomatic })}
+                onError={setError}
+              />
+            )}
             {error ? (
               <p role="alert">{error}</p>
             ) : (
@@ -119,7 +138,10 @@ export const RecorderPreferences = ({ isBusy = false }: PreferencesProps) => {
                 <p role="alert">This shortcut is unavailable on your desktop.</p>
               )
             )}
-            <button className="preferences-save-button primary" disabled={isSaving}>
+            <button
+              className="preferences-save-button primary"
+              disabled={isSaving || updates?.phase === 'installing'}
+            >
               Save settings
             </button>
           </form>

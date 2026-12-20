@@ -1,5 +1,6 @@
 import { sourceKind } from '@asyncvideo/contracts/original.model'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
+import { uploadStatusSchema } from '@asyncvideo/contracts/upload-status.model'
 import {
   AccountDto,
   BrandDto,
@@ -73,6 +74,7 @@ const append = {
   requestBody: { required: true, content: { 'application/octet-stream': binary } },
 }
 const begin = post('Start or resume an upload', UploadDto.result, UploadDto.schema)
+const cancel = operation('Cancel an incomplete combined upload and release its reservation', empty)
 const gone = {
   description: 'This recording was deleted. Stop retrying this ID.',
   content: json(errorSchema),
@@ -112,6 +114,9 @@ export const openapi = {
       get: { ...operation('Current session', sessionSchema), security: [] },
     },
     '/api/me': { get: operation('Current user', user) },
+    '/api/upload-status': {
+      get: operation('Check my quota and worker availability', uploadStatusSchema),
+    },
     '/api/events': {
       post: post('Issue a single-use ticket for /events', ticketSchema),
     },
@@ -156,6 +161,21 @@ export const openapi = {
       get: operation('Get my video', video),
       patch: operation('Change title or access', EditDto.result, EditDto.schema),
       delete: operation('Delete my video', empty),
+    },
+    [videoPath + '/upload']: {
+      parameters: [recording],
+      delete: {
+        ...cancel,
+        responses: {
+          ...cancel.responses,
+          404: { description: 'Upload missing or owned by another account', content: json(errorSchema) },
+          409: {
+            description: 'Combined upload complete. Recording retained.',
+            content: json(errorSchema),
+          },
+          410: gone,
+        },
+      },
     },
     [videoPath + '/retry']: { parameters: [recording], post: post('Retry processing', video) },
     [videoPath + '/parts/{offset}']: { parameters: [recording, offset], put: append },
