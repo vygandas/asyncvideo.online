@@ -11,7 +11,7 @@ interface Device {
   key: string
   folder: string
 }
-const installInputs = async (page: Page) =>
+export const installInputs = async (page: Page) =>
   page.evaluate(async () => {
     const context = new AudioContext()
     await context.resume()

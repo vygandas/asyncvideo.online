@@ -23,7 +23,7 @@ const verifyFrames = (input: Buffer, isShared: boolean) => {
       'rawvideo',
       'pipe:1',
     ],
-    { input, maxBuffer: 8 * 1024 * 1024 },
+    { input, maxBuffer: 24 * 1024 * 1024 },
   )
   const stride = 64 * 45 * 3
   const frames = pixels.length / stride
@@ -99,7 +99,8 @@ export const checkNativeScreen = async (
     await page.getByText('Choose screen & record').click()
     await page.locator('.source-choice-button').nth(index).click()
     await page.getByText('Stop & share').waitFor()
-    await page.waitForTimeout(1000)
+    const isLong = !!process.env.LONG_CAPTURE
+    await page.waitForTimeout(isLong ? 19000 : 1000)
     assert.equal(await recorder.evaluate((win) => win.isVisible()), false)
     execFileSync('xdotool', ['key', 'ctrl+shift+space'])
     const resume = page.getByRole('button', { name: 'Resume' })
@@ -118,16 +119,21 @@ export const checkNativeScreen = async (
     assert.equal(await recorder.evaluate((win) => win.isVisible()), true)
     await resume.click()
     await page.getByRole('button', { name: 'Pause', exact: true }).waitFor()
-    await page.waitForTimeout(1200)
+    await page.waitForTimeout(isLong ? 46000 : 1200)
     assert.equal(await recorder.evaluate((win) => win.isVisible()), false)
     execFileSync('xdotool', ['key', 'ctrl+shift+s'])
-    await ready.waitFor()
+    await ready.waitFor({ timeout: isLong ? 60000 : 15000 })
     assert.equal(await recorder.evaluate((win) => win.isVisible()), true)
     const headers = { Authorization: 'Bearer ' + key }
     const videos = origin + '/api/videos'
     const videoList = videoSchema.array().parse(await (await fetch(videos, { headers })).json())
     const video = videoList.find((item) => item.title === 'Hidden screen')
     assert.ok(video)
+    if (isLong)
+      assert.ok(
+        video.duration >= 63 && video.duration < 68,
+        'Expected 65 seconds, received ' + video.duration,
+      )
     const screen = await fetch(videos + '/' + video.id + '/originals/screen', { headers })
     const watch = origin + '/api/watch/' + video.token + '/'
     const playlist = await (await fetch(watch + 'index.m3u8')).text()

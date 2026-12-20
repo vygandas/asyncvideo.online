@@ -16,11 +16,14 @@ const amplitude = (data: Buffer, frequency: number) => {
   return Math.hypot(x, y) / length
 }
 export const verifyTones = (input: Buffer, isMicrophone: boolean, isDesktop: boolean) => {
-  const audio = execFileSync(
+  const decoded = spawnSync(
     'ffmpeg',
-    ['-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', '8000', '-t', '3', '-f', 's16le', 'pipe:1'],
+    ['-v', 'error', '-xerror', '-i', 'pipe:0', '-ac', '1', '-ar', '8000', '-f', 's16le', 'pipe:1'],
     { input },
   )
+  assert.ifError(decoded.error)
+  assert.equal(decoded.status, 0, decoded.stderr.toString())
+  const audio = decoded.stdout
   const mic = amplitude(audio, 440)
   const desktop = amplitude(audio, 880)
   assert.ok(isMicrophone ? mic > 200 : mic < 50, 'Microphone level ' + mic)

@@ -1,17 +1,22 @@
 import type { CaptureReport } from './capture-report.interface'
+import type { DraftTrack } from './draft.interface'
+import { startDraft } from './draft.util'
 import { recordingClock } from './recording-clock.util'
 import { sourceKind, type SourceKind } from '@asyncvideo/contracts/original.model'
 import type { RecordedSource } from './recorded-source.interface'
 
 type SourceTracks = Partial<Record<SourceKind, MediaStreamTrack>>
+export type CaptureBytes = Partial<Record<DraftTrack, number>>
 interface SessionOptions {
+  scope: string
+  title: string
   combined: MediaStream
   originals: SourceTracks
   bitrate: number
   finish: (video: Blob, originalList: RecordedSource[], report: CaptureReport) => Promise<void>
 }
 
-const encoder = (stream: MediaStream, bitrate: number) => {
+const encoder = <T extends DraftTrack>(stream: MediaStream, bitrate: number, kind: T) => {
   const isVideo = stream.getVideoTracks().length > 0
   const mimeList = isVideo
     ? [
@@ -34,9 +39,6 @@ const encoder = (stream: MediaStream, bitrate: number) => {
     ...(isVideo ? { videoBitsPerSecond: bitrate } : {}),
   })
   const chunkList: Blob[] = []
-  recorder.ondataavailable = (event) => {
-    if (event.data.size) chunkList.push(event.data)
-  }
   const done = new Promise<Blob>((resolve) => {
     recorder.addEventListener(
       'stop',
@@ -44,17 +46,25 @@ const encoder = (stream: MediaStream, bitrate: number) => {
       { once: true },
     )
   })
-  return { recorder, done }
+  return { recorder, done, kind, chunkList, mimeType }
 }
 
-export const recordSession = ({ combined, originals, bitrate, finish }: SessionOptions) => {
-  const main = encoder(combined, bitrate)
-  const fileList = Object.entries(originals).map(([kind, track]) => ({
-    kind: sourceKind.parse(kind),
-    ...encoder(new MediaStream([track]), bitrate),
-  }))
+export const recordSession = async ({
+  combined,
+  originals,
+  bitrate,
+  finish,
+  scope,
+  title,
+}: SessionOptions) => {
+  const main = encoder(combined, bitrate, 'combined')
+  const fileList = Object.entries(originals).map(([kind, track]) =>
+    encoder(new MediaStream([track]), bitrate, sourceKind.parse(kind)),
+  )
   const recorderList = [main.recorder, ...fileList.map((file) => file.recorder)]
 
+  const draft = await startDraft(scope, title)
+  let bytes: CaptureBytes = {}
   const clock = recordingClock()
   let warning: string | undefined
   let isStopping = false
@@ -68,8 +78,20 @@ export const recordSession = ({ combined, originals, bitrate, finish }: SessionO
     clock.pause()
     for (const recorder of recorderList) if (recorder.state !== 'inactive') recorder.stop()
   }
+  const storageFailure = () => {
+    flag('Recording stopped because local storage failed. Some footage may be missing.')
+    stop()
+  }
   try {
-    for (const recorder of recorderList) {
+    if (combined.getVideoTracks()[0]?.readyState !== 'live') throw Error('Screen sharing ended')
+    for (const { recorder, kind, chunkList, mimeType } of [main, ...fileList]) {
+      recorder.ondataavailable = ({ data }) => {
+        if (!data.size) return
+        const chunk = data.type ? data : new Blob([data], { type: recorder.mimeType || mimeType })
+        chunkList.push(chunk)
+        bytes = { ...bytes, [kind]: (bytes[kind] ?? 0) + chunk.size }
+        draft.append(kind, chunk, storageFailure)
+      }
       recorder.onerror = () => {
         flag('An encoder failed. Some footage may be missing.')
         if (recorder === main.recorder) stop()
@@ -78,6 +100,7 @@ export const recordSession = ({ combined, originals, bitrate, finish }: SessionO
     }
   } catch (reason) {
     stop()
+    draft.release()
     throw reason
   }
   for (const file of fileList) {
@@ -93,11 +116,19 @@ export const recordSession = ({ combined, originals, bitrate, finish }: SessionO
     const savedList = originalList.filter((item) => item.blob.size > 0)
     const blob = await main.done
     if (savedList.length !== fileList.length || !blob.size) flag('An encoder produced an empty file.')
-    await finish(blob, savedList, { expectedSeconds: clock.seconds(), warning })
+    await draft.flush()
+    try {
+      await finish(blob, savedList, { expectedSeconds: clock.seconds(), warning, draftId: draft.id })
+    } finally {
+      draft.release()
+    }
   }
   return {
     get state() {
       return main.recorder.state
+    },
+    get bytes() {
+      return bytes
     },
     seconds: clock.seconds,
     pause: () => {

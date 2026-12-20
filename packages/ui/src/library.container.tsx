@@ -26,6 +26,7 @@ import { download, useOutbox } from './outbox.hook'
 import type { CaptureReport } from './capture-report.interface'
 import type { RecordedSource } from './recorded-source.interface'
 import { Recorder } from './recorder.container'
+import { Recovery } from './recovery.container'
 
 interface Props {
   user: User
@@ -62,7 +63,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
   }
 
   const outbox = useOutbox(connection.server, user.id, refresh, notify)
-  const recorderProps = { scope: connection.server + ':' + user.id, notify }
+  const recorderProps = { scope: connection.server + ':' + user.id, draftScope: outbox.scope, notify }
   const save = async (
     blob: Blob,
     title: string,
@@ -131,6 +132,7 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
       )}
       <main>
         {error && <p role="alert">Could not refresh the video library.</p>}
+        {!isBusy && page === 'My videos' && <Recovery key={outbox.scope} scope={outbox.scope} />}
         {desktop ? (
           <>
             {isRecorderOpen && (
@@ -162,7 +164,8 @@ export const Library = ({ user, brand, setBrand, connection, logout }: Props) =>
             {outbox.pendingList.map((job) => {
               const progress = outbox.progress[job.id] || 'Starting…'
               const isPaused =
-                !!job.warning || !/^(Starting|Uploading|Connecting|Processing)/.test(progress)
+                !!job.warning ||
+                !/^(Starting|Uploading|Connecting|Processing|Checking playback)/.test(progress)
               return (
                 <div key={job.id} className="pending-recording">
                   <PendingUpload

@@ -126,3 +126,12 @@ Any kind of list/array containing prop or variable should have postfix List, lik
 ## Quality
 
 Run `pnpm knip` to check for dead code and clean it up.
+
+## Verdilink project
+
+- Workspace — https://verdilink.up.railway.app
+- Connector — Verdilink MCP
+- Project ID — cdfb2aea-4b0f-437e-8654-56842a386ca5
+
+Before working in Verdilink, use MCP Skills or call list_skills and get_skill for the relevant workflow.
+Use verdilink-product only when the owner asks for it by name.

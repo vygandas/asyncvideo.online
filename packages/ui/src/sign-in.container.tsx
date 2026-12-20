@@ -6,15 +6,17 @@ import { ArrowRight, Eye, EyeOff, Server } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Landscape } from './landscape.atom'
 import { RecorderPreferences } from './preferences.container'
+import { Recovery } from './recovery.container'
 import { Logo } from './logo.atom'
 import { SourceLink } from './source-link.container'
 
 interface SignInProps {
+  recoveryScope?: string | null
   brand?: Brand
   done: () => Promise<void>
   error?: string
 }
-export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
+export const SignIn = ({ brand, done, recoveryScope, error: initial = '' }: SignInProps) => {
   const [error, setError] = useState(initial)
   const [isVisible, show] = useState(false)
   const [isBusy, setBusy] = useState(false)
@@ -44,6 +46,7 @@ export const SignIn = ({ brand, done, error: initial = '' }: SignInProps) => {
           <Logo brand={brand} />
           {desktop && <RecorderPreferences />}
         </div>
+        {recoveryScope && <Recovery key={recoveryScope} scope={recoveryScope} isOffline />}
         <form onSubmit={submit} className="signForm stack">
           <div>
             <h1>{desktop ? 'Connect your server' : 'Welcome back'}</h1>

@@ -1,5 +1,5 @@
 import type { CaptureReport } from './capture-report.interface'
-import { recordSession } from './record-session.util'
+import { recordSession, type CaptureBytes } from './record-session.util'
 import { mixAudio } from './mix-audio.util'
 import type { RecordedSource } from './recorded-source.interface'
 import { useCamera } from './camera.hook'
@@ -19,6 +19,7 @@ interface CaptureOptions extends DisplayMediaStreamOptions {
 export interface RecorderProps {
   isWhisperAvailable: boolean
   scope: string
+  draftScope: string
   notify: (text: string) => void
   save: (
     blob: Blob,
@@ -29,7 +30,14 @@ export interface RecorderProps {
   ) => Promise<void>
   onBusy: (isActive: boolean) => void
 }
-export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }: RecorderProps) => {
+export const useRecorder = ({
+  isWhisperAvailable,
+  save,
+  onBusy,
+  scope,
+  draftScope,
+  notify,
+}: RecorderProps) => {
   const setting = 'originals:' + scope
   const [isSavingSources, setSavingSources] = useState(localStorage.getItem(setting) === 'true')
   const [isDesktopAudio, setDesktopAudio] = useState(false)
@@ -58,7 +66,8 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
   const [isAutoPaused, setAutoPaused] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
-  const recorder = useRef<ReturnType<typeof recordSession> | null>(null)
+  const [captureBytes, setCaptureBytes] = useState<CaptureBytes>({})
+  const recorder = useRef<Awaited<ReturnType<typeof recordSession>> | null>(null)
   const meter = useRef<HTMLDivElement>(null)
   const checking = useRef<MediaStream | null>(null)
   const audio = useRef<AudioContext | null>(null)
@@ -189,6 +198,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
     const timer = setInterval(() => {
       const current = recorder.current
       if (current?.state === 'recording') setSeconds(Math.floor(current.seconds()))
+      if (current) setCaptureBytes(current.bytes)
     }, 250)
     return () => {
       clearInterval(timer)
@@ -270,7 +280,10 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
             ...(desktopTrack && { desktop: desktopTrack }),
           }
         : {}
-      recorder.current = recordSession({
+      const name = title.trim() || 'Recording · ' + new Date().toLocaleString()
+      recorder.current = await recordSession({
+        title: name,
+        scope: draftScope,
         combined: new MediaStream([composite?.track ?? screenTrack, ...mix.trackList]),
         originals,
         bitrate: Number(quality) * 1e6,
@@ -281,11 +294,11 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
           setDesktopAudio(false)
           setDisplay(undefined)
           try {
-            const name = title.trim() || 'Recording · ' + new Date().toLocaleString()
             await save(blob, name, !!microphone && isTranscribing, originalList, report)
             setTitle('')
           } catch (e) {
-            setError(message(e))
+            const warning = report.warning ? report.warning + ' Nothing was uploaded. ' : ''
+            setError(warning + message(e))
           } finally {
             notifyDesktop('idle')
             onBusy(false)
@@ -307,6 +320,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
       setConfirming(false)
       setLabel(source?.name || screenTrack.label || 'Shared screen')
       setSeconds(0)
+      setCaptureBytes({})
       notifyDesktop('recording')
       setState('recording')
     } catch (e) {
@@ -345,6 +359,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy, scope, notify }:
     label,
     unavailableList,
     seconds,
+    captureBytes,
     countdown,
     error,
     meter,

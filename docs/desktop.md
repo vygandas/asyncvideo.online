@@ -86,6 +86,16 @@ If an encoder stops unexpectedly or a device disconnects, the recorder keeps the
 
 For new recordings, if the processed video is more than two seconds shorter than the active timer, the app shows both lengths and keeps the local files. It does not automatically copy a link. The server video remains in the library for review. These safeguards cannot recover time spent paused or missing frames that were never captured.
 
+## Recover an interrupted recording
+
+The recorder requests a chunk of media about once a second from each encoder. It saves those chunks in order in the current profile. If the recorder exits before **Stop & share**, reopen the same desktop profile or sign back into the same server and account in the same browser profile. Open **My videos** to find interrupted drafts. Another tab's active recording stays hidden.
+
+Choose **Save combined** for the shareable video and save each available source separately. Check the files before choosing **Discard draft**. Drafts never upload automatically. To share one after review, upload the saved video explicitly.
+
+On desktop, the connection screen also offers export for the last connected account, even if the device key was only kept in memory. Anyone with access to that operating system profile can use those buttons. **Disconnect** removes this shortcut. Use separate operating system accounts on a shared device.
+
+An interruption before the first successful write can leave no footage. Delayed encoders, storage pressure or a crash can lose recent frames. The recorder removes incomplete trailing WebM blocks when exporting a draft. Other media formats may require repair. If a local write fails, recording stops and the app attempts backup downloads. Allow downloads, free disk space and check the available files before recording again. Clearing site data or deleting the profile removes local backups.
+
 ## Optional local captions
 
 Install FFmpeg and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with the `whisper-cli` executable on the app's PATH. Download a compatible multilingual model locally. Set `WHISPER_MODEL` to an absolute path, then launch the app from that environment.

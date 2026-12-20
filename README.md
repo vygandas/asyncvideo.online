@@ -26,7 +26,7 @@ Open [localhost:3080](http://localhost:3080). Sign in with `admin@example.test` 
 
 1. Choose **New recording** or upload an MP4, MOV or WebM. Screen capture requires a secure browser context such as localhost or HTTPS.
 2. Select a microphone or mute it, check the meter, and choose a quality setting. To include your face, select **Default camera** or a specific webcam. Drag the live circle and adjust **Circle size**. Choose a window or screen. The desktop app hides for full-screen capture. Reopening it pauses all inputs. Choose **Resume** to continue. In a browser, choose another tab or window to [keep the recorder out of the picture](docs/desktop.md#keep-the-recorder-out-of-the-picture).
-3. **Stop & share** saves a local copy for upload. Once the worker finishes, the app checks the playback length before copying an unlisted link. If you see a recording warning, save the available files from **My videos**. If the browser denies clipboard access, use **Copy link** on the video card.
+3. **Stop & share** saves a local copy for upload. Before copying a link, the app checks the duration, source uploads, playlist, first and last segments, and current access settings. If verification fails, the local copy stays available in **My videos**. If you see a recording warning, save the available files from **My videos**. If the browser denies clipboard access, use **Copy link** on the video card.
 4. Open **Manage video** to rename, require a password, make the recording private, replace its link, or delete it. Changing access invalidates the previous link and all its media URLs.
 
 A localhost link only works on that machine. Before sharing externally, configure your HTTPS origin and reverse proxy using the [hosting guide](docs/hosting.md).
@@ -53,7 +53,7 @@ While the recorder is running, press **Ctrl + Shift + Space** to bring it forwar
 
 ## How a recording reaches a viewer
 
-- The React recorder runs in Electron and in the web dashboard. It combines the screen with an optional camera circle, compresses the video locally and saves it in IndexedDB after Stop. Reopening the same profile with the same account resumes an interrupted upload.
+- The React recorder runs in Electron and in the web dashboard. It combines the screen with an optional camera circle, compresses the video locally and saves each track in IndexedDB during capture. After **Stop & share**, reopening the same profile with the same account resumes an interrupted upload.
 - The NestJS API serves a Next.js static export and the HTTP API on one origin. It checks credentials and quotas before accepting 4 MiB parts. PostgreSQL records the durable offset and queues the completed upload.
 - Independent NestJS workers claim jobs with short PostgreSQL locks and renewable leases. FFmpeg outputs H.264 video, optional AAC audio, a poster and a single HLS rendition with an `.m3u8` playlist. After successful conversion, the worker removes the combined input. Optional private sources remain available until the video is deleted.
 - The API checks access for the playlist, each segment, poster and WebVTT captions. The media directory or bucket stays private. Playback analytics report play sessions and time played for the owner.
@@ -71,7 +71,7 @@ While the recorder is running, press **Ctrl + Shift + Space** to bring it forwar
 
 ## Current limits
 
-The recorder uploads after Stop. Closing it during capture can lose the unfinished recording. Keep the profile and local site data until all uploads finish. The server produces one rendition up to 1080p at 30 fps. There is no adaptive bitrate ladder or built-in timeline editor. The optional local speech model is installed separately. Playback counts represent sessions, not unique people.
+The recorder uploads after Stop. [Interrupted drafts](docs/desktop.md#recover-an-interrupted-recording) stay on the device and may be missing recent footage. Keep the profile and local site data until all uploads finish. The server produces one rendition up to 1080p at 30 fps. There is no adaptive bitrate ladder or built-in timeline editor. The optional local speech model is installed separately. Playback counts represent sessions, not unique people.
 
 ## License
 

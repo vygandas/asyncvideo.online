@@ -72,6 +72,11 @@ const append = {
   ...operation('Append exactly 4 MiB or all remaining bytes', receivedSchema),
   requestBody: { required: true, content: { 'application/octet-stream': binary } },
 }
+const begin = post('Start or resume an upload', UploadDto.result, UploadDto.schema)
+const gone = {
+  description: 'This recording was deleted. Stop retrying this ID.',
+  content: json(errorSchema),
+}
 const token = parameter('token')
 const recording = parameter('video')
 const sessionAccessList = [session]
@@ -144,7 +149,7 @@ export const openapi = {
     },
     '/api/videos': {
       get: operation('List my videos', z.array(video)),
-      post: post('Start or resume an upload', UploadDto.result, UploadDto.schema),
+      post: { ...begin, responses: { ...begin.responses, 410: gone } },
     },
     [videoPath]: {
       parameters: [recording],

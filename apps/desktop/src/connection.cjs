@@ -80,6 +80,23 @@ module.exports = async (handle) => {
     connection = null
     await rm(file, { force: true })
   })
+  handle('readAsset', async (token, asset, isPublic) => {
+    if (!connection) throw Error('Connect a server first')
+    if (
+      typeof token !== 'string' ||
+      !/^[a-f0-9-]{36}$/.test(token) ||
+      typeof asset !== 'string' ||
+      !/^(?:index\.m3u8|part\d+\.ts)$/.test(asset)
+    )
+      throw Error('Invalid video asset')
+    const response = await fetch(connection.server + '/api/watch/' + token + '/' + asset, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
+      headers: isPublic ? {} : { Authorization: 'Bearer ' + connection.key },
+    })
+    if (!response.ok) throw Error('Playback unavailable')
+    return new Uint8Array(await response.arrayBuffer())
+  })
   handle('downloadSource', (id, kind, format) => downloadSource(connection, id, kind, format))
   handle('request', (path, method, body) => request(path, method, body))
   handle('open', (path) => {

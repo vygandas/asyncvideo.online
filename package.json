@@ -31,11 +31,12 @@
     "lint": "oxlint --deny-warnings apps packages scripts tests .railway",
     "conventions": "node scripts/conventions.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm conventions && pnpm typecheck && pnpm knip && pnpm test",
-    "verify": "pnpm check && pnpm storybook:build && pnpm build && pnpm test:browser && pnpm test:s3",
+    "verify": "pnpm check && pnpm storybook:build && pnpm build && pnpm test:browser && pnpm test:s3 && pnpm test:restore",
     "verify:linux": "pnpm verify && pnpm dist:desktop && pnpm test:desktop && pnpm test:appimage",
     "hooks:install": "git config --local core.hooksPath .githooks",
     "test:native": "RUN_NATIVE=1 sh scripts/virtual-display.sh pnpm test:integration",
-    "test:appimage": "sh scripts/test-appimage.sh"
+    "test:appimage": "sh scripts/test-appimage.sh",
+    "test:restore": "node --import tsx --test tests/restore.drill.ts"
   },
   "devDependencies": {
     "@asyncvideo/contracts": "workspace:*",

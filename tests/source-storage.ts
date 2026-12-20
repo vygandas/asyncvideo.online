@@ -1,18 +1,11 @@
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { videoSchema } from '@asyncvideo/contracts/video.model'
 import assert from 'node:assert/strict'
-import { db } from '@asyncvideo/core'
-import { setTimeout as delay } from 'node:timers/promises'
+import type { TestRequest } from './test-request.type.ts'
+import { waitForPurge } from './wait-for-purge.util.ts'
 
-type Request = (
-  path: string,
-  method?: string,
-  auth?: string,
-  data?: unknown,
-  status?: number,
-) => Promise<Response>
 export const checkSourceStorage = async (
-  request: Request,
+  request: TestRequest,
   key: string,
   admin: string,
   source: Buffer,
@@ -75,10 +68,6 @@ export const checkSourceStorage = async (
   await request(path + 'invalid', 'GET', key, undefined, 400)
   await request('videos/' + id, 'DELETE', key)
   await request(path + 'screen', 'GET', key, undefined, 404)
-  for (let i = 0; i < 60; i++) {
-    const item = await db.query('SELECT id FROM "' + schema + '".videos WHERE id=$1', [id])
-    if (!item.rowCount) return
-    await delay(100)
-  }
-  assert.fail('Deleted video was not purged')
+  await waitForPurge(schema, id)
+  await request('videos', 'POST', key, payload, 410)
 }

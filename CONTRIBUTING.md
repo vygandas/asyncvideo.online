@@ -41,7 +41,8 @@ The first command configures this clone to run the versioned pre-push hook. If y
 | --- | --- |
 | pnpm format | Apply Prettier across the workspace, including build configuration |
 | pnpm check | Formatting, Oxlint with warnings treated as failures, project conventions, TypeScript, Knip and unit tests |
-| pnpm verify | All fast checks plus Storybook, production web build, browser journeys, PostgreSQL, FFmpeg and S3 tests |
+| pnpm verify | All fast checks plus Storybook, production web build, browser journeys, PostgreSQL, FFmpeg, S3 and restore tests |
+| pnpm test:restore | [Rehearse a database and media restore](docs/backup.md#automated-rehearsal) with disposable storage |
 | pnpm verify:linux | All of the above plus AppImage packaging, Electron, global shortcuts and native X11 capture |
 | pnpm test:compose | Upload, process, play and delete a sample video against a running local Compose deployment |
 
@@ -61,6 +62,8 @@ Both recorder tests also capture distinct screen and camera colors plus 440 Hz m
 For an additional Linux loopback check, build the desktop package and run `sh scripts/test-linux-audio.sh`. This requires Xvfb, xdotool, dbus-run-session, PipeWire with pipewire-pulse, WirePlumber 0.5 or later, pactl and paplay. The test uses a temporary audio session with a virtual speaker and silent input. It checks the speaker tone in the private desktop file and the combined HLS segment with the mic off.
 
 The integration suites create temporary PostgreSQL schemas and two independent workers. Run suites sequentially because they share a local API port. The S3 suite starts a temporary SeaweedFS container. The browser test checks reconnect, playback and cross-tab updates. The AppImage check validates the bundled desktop entry and license, then runs the extracted application. The native Linux test records an isolated Xvfb screen, reopens the recorder while capturing, resumes and uses system shortcuts. It checks every decoded frame of the saved screen and the shared HLS recording for visible controls and checks the camera overlay separately. It leaves the host display alone. Check real microphones, platform permissions and Wayland with the [native checklist](docs/desktop.md).
+
+For the long recording regression, run `LONG_CAPTURE=1 pnpm test:native` after packaging on Linux. It reopens the recorder at 19 seconds, declines the partial share, resumes and verifies about 65 seconds of published footage with a camera overlay. Set `TEST_API_PORT` to an unused port if another suite is using the default.
 
 Inspect the screenshots in *test-results/* and click through the affected screens before merging. Run **pnpm storybook** for component development.
 

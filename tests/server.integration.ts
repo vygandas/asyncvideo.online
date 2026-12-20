@@ -1,23 +1,26 @@
+import { checkPlayback } from './playback-check.ts'
 import { checkSourceStorage } from './source-storage.ts'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { db } from '@asyncvideo/core'
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
+import { startTestApi } from './api-fixture.util.ts'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { oauthFixture } from './oauth.ts'
+import { waitForPurge } from './wait-for-purge.util.ts'
 
 test(
   'interrupted upload, independent workers, playback and access controls',
-  { timeout: 90000 },
+  { timeout: process.env.LONG_CAPTURE ? 210000 : process.env.RUN_BROWSER ? 150000 : 90000 },
   async (t) => {
     const folder = await mkdtemp(join(tmpdir(), 'av-test-'))
     const schema = 'test_' + crypto.randomUUID().replaceAll('-', '')
-    const origin = 'http://127.0.0.1:17382'
+    const port = process.env.TEST_API_PORT || '17382'
+    const origin = 'http://127.0.0.1:' + port
     const email = 'admin@example.test',
       password = crypto.randomUUID()
     const url = new URL(process.env.DATABASE_URL!)
@@ -35,69 +38,18 @@ test(
       S3_BUCKET: process.env.RUN_S3 ? 'asyncvideo-test' : '',
       PUBLIC_URL: origin,
       HOST: '127.0.0.1',
-      PORT: '17382',
+      PORT: port,
       USER_QUOTA_MB: '512',
       MAX_UPLOAD_MB: '256',
     }
-    const childList = ['api', 'worker', 'worker'].map((name) =>
-      spawn(process.execPath, ['--import', 'tsx', 'apps/' + name + '/src/main.ts'], {
-        env,
-        stdio: ['ignore', 'ignore', 'inherit'],
-      }),
-    )
+    const { request, waitUntilReady, stop } = startTestApi(env)
     t.after(async () => {
-      await Promise.all(
-        childList.map(async (child) => {
-          if (child.exitCode === null && child.signalCode === null) {
-            child.kill('SIGTERM')
-            await once(child, 'exit')
-          }
-        }),
-      )
+      await stop()
       await db.query('DROP SCHEMA ' + schema + ' CASCADE')
       await db.end()
       await rm(folder, { recursive: true, force: true })
     })
-    for (let i = 0; i < 60; i++) {
-      if ((await fetch(origin + '/health').catch(() => null))?.ok) break
-      await delay(200)
-    }
-    const request = async (
-      path: string,
-      method = 'GET',
-      auth = '',
-      data?: unknown,
-      status = method === 'POST' ? 201 : 200,
-    ) => {
-      const isBinary = Buffer.isBuffer(data)
-      const response = await fetch(origin + '/api/' + path, {
-        method,
-        headers: {
-          ...(auth.startsWith('av_')
-            ? { Authorization: 'Bearer ' + auth }
-            : auth
-              ? { Cookie: auth }
-              : {}),
-          ...(data
-            ? { 'Content-Type': isBinary ? 'application/octet-stream' : 'application/json' }
-            : {}),
-        },
-        body: isBinary ? new Uint8Array(data) : JSON.stringify(data),
-      })
-      if (response.status !== status)
-        assert.fail(
-          method +
-            ' ' +
-            path +
-            ' returned ' +
-            response.status +
-            ' expected ' +
-            status +
-            ' ' +
-            (await response.text()).slice(0, 200),
-        )
-      return response
-    }
+    await waitUntilReady()
     const spec = await (await request('openapi.json')).json()
     assert.equal(
       spec.paths['/api/videos'].post.requestBody.content['application/json'].schema.title,
@@ -111,6 +63,7 @@ test(
     const resultSchema = spec.paths['/api/videos'].post.responses[201].content['application/json'].schema
     assert.equal(resultSchema.properties.views.type, 'integer')
     assert.ok(resultSchema.properties.status.examples.length)
+    assert.ok(spec.paths['/api/videos'].post.responses[410])
     const admin = (await request('login', 'POST', '', { email, password })).headers
       .get('set-cookie')!
       .split(';')[0]
@@ -178,6 +131,7 @@ test(
     const playlist = await (await request(watch + '/index.m3u8')).text()
     assert.ok(playlist.includes('#EXT-X-ENDLIST'))
     assert.ok(playlist.includes('part00002.ts'))
+    await checkPlayback(request, key, video, folder)
     const assetList = ['', '/index.m3u8', '/part00000.ts', '/poster.jpg', '/captions.vtt']
     for (const file of assetList)
       assert.ok((await (await request(watch + file)).arrayBuffer()).byteLength)
@@ -191,7 +145,9 @@ test(
       await (await import('./native-linux.ts')).nativeCapture(origin, key, folder)
     if (process.env.RUN_DESKTOP) await (await import('./desktop.ts')).desktopCheck(origin, key, folder)
     if (process.env.RUN_BROWSER)
-      await (await import('./browser.ts')).checkBrowser(origin, email, password, video.token)
+      await (
+        await import('./browser.ts')
+      ).checkBrowser(origin, email, password, video.token, source, schema)
     const locked = await (await request(path, 'PATCH', key, { access: 'password', password })).json()
     for (const file of assetList) {
       await request(watch + file, 'GET', '', undefined, 404)
@@ -206,7 +162,14 @@ test(
     await request('watch/' + closed.token, 'GET', '', undefined, 404)
     await request('watch/' + closed.token, 'GET', key)
     await request(path, 'DELETE', key)
+    await request('videos', 'POST', key, payload, 410)
     await request('watch/' + closed.token, 'GET', key, undefined, 404)
+    await waitForPurge(schema, payload.id)
+    await request('videos', 'POST', key, payload, 410)
+    await request('videos', 'POST', admin, payload, 410)
+    await request(path, 'GET', key, undefined, 404)
+    await request('watch/' + video.token, 'GET', '', undefined, 404)
+    await request('watch/' + closed.token, 'GET', '', undefined, 404)
     await request('keys/' + keyId, 'DELETE', admin)
     await request('me', 'GET', key, undefined, 401)
   },

@@ -37,6 +37,7 @@ export const migrate = async () => {
     for (const [name, file] of [
       ['001-events', 'events.sql'],
       ['002-originals', 'originals.sql'],
+      ['003-upload-ids', 'upload-ids.sql'],
     ]) {
       const applied = await client.query(
         'INSERT INTO migrations(name) VALUES ($1) ON CONFLICT DO NOTHING',

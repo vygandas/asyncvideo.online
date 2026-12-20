@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('recorder', {
   connect: invoke('connect'),
   disconnect: invoke('disconnect'),
   request: invoke('request'),
+  readAsset: invoke('readAsset'),
   downloadSource: invoke('downloadSource'),
   copy: invoke('copy'),
   open: invoke('open'),

@@ -1,3 +1,4 @@
+import { readPlaylist } from '@asyncvideo/contracts/playlist.util'
 import { CHUNK_SIZE } from '@asyncvideo/contracts/upload.constants'
 import { execFile } from 'node:child_process'
 import { appendFile, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
@@ -77,11 +78,7 @@ export const render = async (id: string, attempt: string, size: number) => {
       { cwd, timeout: 4 * 3600000 },
     )
     const playlist = await readFile(join(cwd, 'index.m3u8'), 'utf8')
-    const duration = Array.from(playlist.matchAll(/#EXTINF:([\d.]+)/g)).reduce(
-      (sum, m) => sum + Number(m[1]),
-      0,
-    )
-    if (!duration || !playlist.includes('#EXT-X-ENDLIST')) throw new Error('Empty video')
+    const { duration } = readPlaylist(playlist)
     await run(
       'ffmpeg',
       [

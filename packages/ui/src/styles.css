@@ -1384,3 +1384,13 @@ a:focus-visible {
 .pending-source-button {
   margin-inline-end: 14px;
 }
+.local-recording {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.local-recording small {
+  margin-block: 4px;
+}
+.device .signLeft:has(.local-recording) .signForm {
+  padding-block: 20px;
+}

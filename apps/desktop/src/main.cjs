@@ -101,8 +101,9 @@ const start = async () => {
     if (
       dialog.showMessageBoxSync(window, {
         type: 'warning',
-        message: 'A recording is in progress. Quit and discard it?',
-        buttons: ['Keep recording', 'Discard'],
+        message:
+          'Quit during recording? Recent footage may be lost. Saved parts will remain on this device.',
+        buttons: ['Keep recording', 'Quit'],
         cancelId: 0,
         defaultId: 0,
       }) === 0

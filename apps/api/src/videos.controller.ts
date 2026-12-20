@@ -10,6 +10,7 @@ import {
   Controller,
   Delete,
   Get,
+  GoneException,
   NotFoundException,
   Param,
   Patch,
@@ -26,6 +27,8 @@ import { queryText } from '@asyncvideo/core/query'
 const videoFieldsQuery = queryText(new URL('./sql/video-fields.sql', import.meta.url))
 const fields = videoFieldsQuery
 const quota = queryText(new URL('./sql/quota.sql', import.meta.url))
+const previousUpload = queryText(new URL('./sql/previous-upload.sql', import.meta.url))
+const retired = 'This recording was deleted. Its upload cannot be resumed.'
 
 const owned = async (owner: string, video: string) => {
   const {
@@ -61,20 +64,20 @@ export class Videos {
     const reservedList = originalList.map((item) => ({ ...item, received: 0 }))
     if (owner && owner !== user.id)
       throw new BadRequestException('Account changed. Reconnect as the recording owner.')
-    if (
-      [size, ...originalList.map((item) => item.size)].some(
-        (bytes) => bytes > settings.MAX_UPLOAD_MB * 1048576,
-      )
-    )
-      throw new PayloadTooLargeException('Recording exceeds the server upload limit')
     await transaction(async (client) => {
       await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user.id])
       const {
         rows: [previous],
-      } = await client.query('SELECT owner,size,deleted,originals FROM videos WHERE id=$1', [video])
+      } = await client.query(previousUpload, [video])
+      if (previous?.deleted) throw new GoneException(retired)
+      if (
+        [size, ...originalList.map((item) => item.size)].some(
+          (bytes) => bytes > settings.MAX_UPLOAD_MB * 1048576,
+        )
+      )
+        throw new PayloadTooLargeException('Recording exceeds the server upload limit')
       if (previous) {
-        if (previous.deleted || previous.owner !== user.id || Number(previous.size) !== size)
-          throw new ConflictException()
+        if (previous.owner !== user.id || Number(previous.size) !== size) throw new ConflictException()
         const storedList = originals.parse(previous.originals)
         if (
           storedList.length !== reservedList.length ||
@@ -94,13 +97,11 @@ export class Videos {
       const total = originalList.reduce((sum, item) => sum + item.size, size)
       if (Number(used) + total > settings.USER_QUOTA_MB * 1048576)
         throw new PayloadTooLargeException('Your storage quota is full')
-      await client.query('INSERT INTO videos(id,title,size,owner,originals) VALUES($1,$2,$3,$4,$5)', [
-        video,
-        title,
-        size,
-        user.id,
-        JSON.stringify(reservedList),
-      ])
+      const created = await client.query(
+        'INSERT INTO videos(id,title,size,owner,originals) VALUES($1,$2,$3,$4,$5)',
+        [video, title, size, user.id, JSON.stringify(reservedList)],
+      )
+      if (!created.rowCount) throw new GoneException(retired)
     })
     return owned(user.id, video)
   }

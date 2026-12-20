@@ -58,6 +58,8 @@ Grant list, get, put and delete permissions for the bucket's `asyncvideo/` prefi
 
 ## Operations
 
+Follow the [backup and recovery runbook](backup.md) for consistent PostgreSQL and media snapshots, isolated restores and a repeatable playback rehearsal.
+
 ```sh
 docker compose ps
 docker compose logs --tail 100 api worker

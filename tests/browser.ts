@@ -1,11 +1,20 @@
+import { checkOutbox } from './outbox.ts'
 import { checkCaptureGuards } from './capture-guard'
+import { checkRecovery } from './recovery'
 import { checkSeparateSources } from './source-recording'
 import { checkCamera } from './camera'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, type Page } from 'playwright'
 
-export const checkBrowser = async (origin: string, email: string, password: string, token: string) => {
+export const checkBrowser = async (
+  origin: string,
+  email: string,
+  password: string,
+  token: string,
+  source: Buffer,
+  schema: string,
+) => {
   const browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   })
@@ -16,7 +25,8 @@ export const checkBrowser = async (origin: string, email: string, password: stri
     page.setDefaultTimeout(15000)
     page.on('pageerror', (e) => errorList.push(e.message))
     page.on('console', (e) => {
-      if (['error', 'warning'].includes(e.type())) errorList.push(e.text().slice(0, 200))
+      if (['error', 'warning'].includes(e.type()))
+        errorList.push(e.text().slice(0, 200) + ' at ' + e.location().url)
     })
   }
   await mkdir('test-results', { recursive: true })
@@ -88,12 +98,22 @@ export const checkBrowser = async (origin: string, email: string, password: stri
     await viewer.screenshot({ path: 'test-results/player.png' })
     await viewer.locator('select').selectOption('1.5')
     assert.equal(await player.evaluate((el: HTMLVideoElement) => el.playbackRate), 1.5)
+    await player.evaluate((el: HTMLVideoElement) => {
+      el.currentTime = 8.5
+    })
+    await viewer.waitForFunction(() => {
+      const video = document.querySelector('video')
+      return video && !video.seeking && video.currentTime > 9
+    })
     await page.setViewportSize(desktop)
     await page.bringToFront()
     await context.grantPermissions(['clipboard-read', 'clipboard-write', 'camera', 'microphone'])
     await checkCamera(page, origin)
     await checkSeparateSources(page, origin)
+    await page.reload()
+    await checkOutbox(page, origin, source, schema)
     await checkCaptureGuards(page)
+    await checkRecovery(page)
     assert.deepEqual(errorList, [])
   } finally {
     await browser.close()

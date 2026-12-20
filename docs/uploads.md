@@ -8,6 +8,18 @@ Use the server origin with an `Authorization: Bearer av_…` header. Keep the cr
 4. The last part queues processing. GET `/api/videos/{id}` until `status` becomes `ready` or `failed`. Retry a failed encode with POST `/api/videos/{id}/retry`. For an unlisted video the playable link is `{origin}/watch/{token}`.
 5. PUT JSON with a `text` field starting with `WEBVTT` to `/api/videos/{id}/captions` to attach subtitles. PATCH the video with a title or access change. Setting access rotates the token, even when choosing the same access mode. DELETE the video to withdraw it and queue cleanup.
 
+## Before sharing
+
+Keep the local copy until the combined file and every requested original have matching byte counts. The recorder compares captured time with the processed duration. It also checks the served VOD playlist and the transport packets of its first and last segments. Unlisted playback is checked without credentials. A final status read confirms the share token and access setting have not changed. These checks sample playback. They cannot detect every missing middle segment or guarantee future availability.
+
+If playback cannot be verified, keep the backup. The recorder retries automatically and offers local downloads. Restoring storage lets the same ID complete without sending the recording again. Multiple tabs in one profile take turns on each upload.
+
+## Deleted recordings
+
+HTTP 410 on POST means the recording was deleted. Stop retrying, keep any local backup and do not generate a replacement ID automatically. The server keeps a permanent record of each upload UUID, with no owner or recording details in that record. During the upgrade it registers all IDs still in the database, including those waiting for cleanup. It cannot identify IDs already purged before the upgrade.
+
+The recorder saves the server acknowledgement before sending the first bytes. On restart it requests the existing upload by ID. A missing acknowledged upload or a missing ID from an older recorder stays on the device for manual export. This also applies to legacy recordings saved entirely offline. To share one, save the file, check the intended audience and start a new upload explicitly.
+
 ## Optional private files
 
 Omit `originalList` for one combined video. To retain sources, include it in the initial POST and each retry. Reserve one screen and at most one each of camera, microphone and desktop sound. Each object declares a unique `kind`, a container (`webm`, `mp4` or `ogg`) and the exact byte count. For example, a recording with the microphone off and desktop sound on could use this request.
