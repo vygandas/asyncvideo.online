@@ -8,7 +8,7 @@ Record a screen or window, stop, and paste the link. Your organization owns the 
 Asyncvideo is an early self-hosted release under [AGPL-3.0-only](LICENSE). It runs without a vendor login, cloud transcription service or GPU.
 
 <p>
-  <img src="docs/images/recorder.png" width="337" alt="Linux desktop recorder with microphone, compression and caption controls">
+  <img src="docs/images/recorder.png" width="337" alt="Linux desktop recorder with camera, microphone, quality and caption controls">
   <img src="docs/images/preferences.png" width="337" alt="Preferences for the global shortcut and tray behavior">
 </p>
 
@@ -25,7 +25,7 @@ docker compose up -d --no-build --wait
 Open [localhost:3080](http://localhost:3080). Sign in with `admin@example.test` and the generated `ADMIN_PASSWORD` in the local `.env`. The setup script generates random passwords and refuses to overwrite an existing file. Run it once per installation. The API initializes PostgreSQL on first start.
 
 1. Choose **New recording** or upload an MP4, MOV or WebM. Screen capture requires a secure browser context such as localhost or HTTPS.
-2. Select a microphone or mute it, check the meter, and choose a quality setting. Choose a window or screen. Pause and resume as needed.
+2. Select a microphone or mute it, check the meter, and choose a quality setting. To include your face, select **Default camera** or a specific webcam. Drag the live circle and adjust **Circle size**. Choose a window or screen. You can move and resize the circle while recording.
 3. **Stop & share** saves a local copy for upload. Once the worker finishes, the app copies an unlisted link. If the browser denies clipboard access, use **Copy link** on the video card.
 4. Open **Manage video** to rename, require a password, make the recording private, replace its link, or delete it. Changing access invalidates the previous link and all its media URLs.
 
@@ -47,7 +47,7 @@ While the recorder is running, press **Ctrl + Shift + Space** to bring it forwar
 
 ## How a recording reaches a viewer
 
-- The React recorder runs in Electron and in the web dashboard. It compresses the capture locally, optionally applies microphone processing, and puts the stopped file in IndexedDB. Reopening the same profile with the same account resumes an interrupted upload.
+- The React recorder runs in Electron and in the web dashboard. It combines the screen with an optional camera circle, compresses the video locally and saves it in IndexedDB after Stop. Reopening the same profile with the same account resumes an interrupted upload.
 - The NestJS API serves a Next.js static export and the HTTP API on one origin. It checks credentials and quotas before accepting 4 MiB parts. PostgreSQL records the durable offset and queues the completed upload.
 - Independent NestJS workers claim jobs with short PostgreSQL locks and renewable leases. FFmpeg outputs H.264 video, optional AAC audio, a poster and a single HLS rendition with an `.m3u8` playlist. The original upload is removed after successful conversion.
 - The API checks access for the playlist, each segment, poster and WebVTT captions. The media directory or bucket stays private. Playback analytics report play sessions and time played for the owner.
@@ -65,7 +65,7 @@ While the recorder is running, press **Ctrl + Shift + Space** to bring it forwar
 
 ## Current limits
 
-The recorder uploads after Stop. Closing it during capture can lose the unfinished recording. Keep the profile and local site data until the recording is playable. The server produces one rendition up to 1080p at 30 fps. There is no adaptive bitrate ladder, webcam overlay, system audio capture or timeline editor. The optional local speech model is installed separately. Playback counts represent sessions, not unique people.
+The recorder uploads after Stop. Closing it during capture can lose the unfinished recording. Keep the profile and local site data until the recording is playable. The server produces one rendition up to 1080p at 30 fps. There is no adaptive bitrate ladder, system audio capture or timeline editor. The optional local speech model is installed separately. Playback counts represent sessions, not unique people.
 
 ## License
 

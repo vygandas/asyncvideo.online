@@ -79,6 +79,7 @@ const start = async () => {
     selected = null
   })
   const preferences = setupPreferences(handle, show, send)
+  window.on('hide', () => send('hide'))
   window.on('close', (event) => {
     if (!isQuitting && preferences.canHide()) {
       event.preventDefault()

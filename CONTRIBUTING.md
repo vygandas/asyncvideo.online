@@ -54,6 +54,8 @@ pnpm exec playwright install chromium --only-shell
 pnpm verify:linux
 ~~~
 
+The camera checks use a synthetic webcam and screen. FFmpeg decodes the uploaded HLS segment to verify the camera circle moves, resizes and leaves the corners clear. The tests also check camera permission denial, track release and the microphone track.
+
 The integration suites create temporary PostgreSQL schemas and two independent workers. Run suites sequentially because they share a local API port. The S3 suite starts a temporary SeaweedFS container. The browser test checks reconnect, playback and cross-tab updates. The AppImage check validates the bundled desktop entry and license, then runs the extracted application. The native Linux test records an isolated Xvfb screen, hides the window, uses system shortcuts and checks the resulting HLS link. It leaves the host display alone. Check real microphones, platform permissions and Wayland with the [native checklist](docs/desktop.md).
 
 Inspect the screenshots in *test-results/* and click through the affected screens before merging. Run **pnpm storybook** for component development.

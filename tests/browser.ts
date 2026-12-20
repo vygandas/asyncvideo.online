@@ -1,3 +1,4 @@
+import { checkCamera } from './camera'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, type Page } from 'playwright'
@@ -85,6 +86,10 @@ export const checkBrowser = async (origin: string, email: string, password: stri
     await viewer.screenshot({ path: 'test-results/player.png' })
     await viewer.locator('select').selectOption('1.5')
     assert.equal(await player.evaluate((el: HTMLVideoElement) => el.playbackRate), 1.5)
+    await page.setViewportSize(desktop)
+    await page.bringToFront()
+    await context.grantPermissions(['clipboard-read', 'clipboard-write', 'camera', 'microphone'])
+    await checkCamera(page, origin)
     assert.deepEqual(errorList, [])
   } finally {
     await browser.close()

@@ -163,7 +163,7 @@ label {
   font-weight: 550;
   min-width: 0;
 }
-input:not([type='checkbox'], [hidden]),
+input:not([type='checkbox'], [type='range'], [hidden]),
 select {
   background: white;
   border: 1px solid #dedde1;
@@ -1067,7 +1067,7 @@ dialog::backdrop {
     min-height: 340px;
   }
 }
-@media (max-height: 700px) {
+@media (max-height: 820px) {
   .desktop {
     padding: 14px 18px;
   }
@@ -1179,4 +1179,144 @@ a:focus-visible {
 .source-label svg {
   width: 15px;
   height: 15px;
+}
+
+.recorder-settings {
+  gap: 14px;
+}
+.recorder-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 12px;
+}
+.recorder-fields select {
+  text-overflow: ellipsis;
+  padding-inline: 9px;
+}
+.recorder-settings .check {
+  font-size: 13px;
+}
+.camera-preview {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.camera-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 12px;
+  color: #666471;
+  background-color: #f5f4f6;
+  background-image: radial-gradient(#dad8de 0.9px, transparent 1px);
+  background-size: 14px 14px;
+  box-shadow: inset 0 0 0 1px #2018240c;
+}
+.camera-screen,
+.camera-feed {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  background: #101015;
+}
+.camera-feed {
+  object-fit: cover;
+}
+.camera-guide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  user-select: none;
+}
+.camera-guide svg {
+  width: 15px;
+}
+.camera-bubble-button,
+.camera-bubble-button:hover {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 2px 8px #2217273d;
+  background: #eb442f;
+  color: #fff;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.camera-bubble-button:active {
+  cursor: grabbing;
+}
+.camera-size {
+  width: 100%;
+  font-size: 12px;
+  color: #625e68;
+  font-variant-numeric: tabular-nums;
+}
+.camera-size .camera-size-input[type='range'] {
+  margin: 0;
+  height: 22px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.active-recorder .camera-preview + .recording {
+  padding: 20px 0;
+  gap: 15px;
+}
+@media (max-width: 420px) {
+  .recorder-fields {
+    gap: 12px 8px;
+  }
+  .recorder-fields select,
+  .recorder-fields label {
+    font-size: 12px;
+  }
+  .recorder-fields select {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-height: 820px) {
+  .desktop .recorder-fields {
+    row-gap: 11px;
+  }
+  .desktop .recorder-settings .camera-preview {
+    width: min(100%, max(260px, calc((100svh - 530px) * 1.77)));
+    align-self: center;
+    gap: 5px;
+  }
+}
+
+@media (min-height: 701px) {
+  .desktop .recorder-settings:not(:has(.camera-preview)) {
+    gap: 20px;
+  }
+  .desktop .recorder-settings:not(:has(.camera-preview)) .recorder-fields {
+    row-gap: 20px;
+  }
+  .desktop .recorder-settings:not(:has(.camera-preview)) .recorder-fields label:nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+  .desktop .recorder-settings:not(:has(.camera-preview)) .recorder-fields label {
+    gap: 9px;
+    font-size: 14px;
+  }
+  .desktop .recorder-settings:not(:has(.camera-preview)) .recorder-fields :is(input, select) {
+    height: 43px;
+  }
 }

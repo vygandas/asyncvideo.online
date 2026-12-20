@@ -1,12 +1,25 @@
 import { desktop } from '@asyncvideo/api-client/desktop'
 
-import { AudioLines, Video as Camera, ChevronRight, Mic, MicOff, Monitor } from 'lucide-react'
+import {
+  AudioLines,
+  Video as Camera,
+  ChevronRight,
+  Mic,
+  MicOff,
+  Monitor,
+  VideoOff,
+  Webcam,
+} from 'lucide-react'
+import { CameraPlacement } from './camera-preview.container'
 import { Controls } from './controls.organism'
 import { useRecorder, type RecorderProps } from './recorder.hook'
 
 export const Recorder = (props: RecorderProps) => {
   const { isWhisperAvailable } = props
   const {
+    camera,
+    display,
+    ratio,
     title,
     setTitle,
     mic,
@@ -49,6 +62,7 @@ export const Recorder = (props: RecorderProps) => {
         <button
           className="source-cancel-button"
           onClick={() => {
+            camera.clear()
             setSources([])
             setState('idle')
           }}
@@ -57,69 +71,105 @@ export const Recorder = (props: RecorderProps) => {
         </button>
       </>
     )
+  const preview = camera.stream && (
+    <CameraPlacement
+      webcam={camera.stream}
+      screen={display}
+      ratio={display ? ratio : 16 / 9}
+      layout={camera.layout}
+      onChange={camera.update}
+    />
+  )
   if (isActive)
     return (
-      <Controls
-        state={state}
-        label={label}
-        seconds={seconds}
-        isDesktop={!!desktop}
-        unavailableList={unavailableList}
-        pause={pause}
-        stop={stop}
-      />
+      <div className="active-recorder">
+        {preview}
+        {camera.error && <p role="alert">{camera.error}</p>}
+        <Controls
+          state={state}
+          label={label}
+          seconds={seconds}
+          isDesktop={!!desktop}
+          unavailableList={unavailableList}
+          pause={pause}
+          stop={stop}
+        />
+      </div>
     )
   return (
-    <div className="stack">
-      <label>
-        Video title
-        <input
-          className="recording-title-input"
-          placeholder="Untitled recording"
-          value={title}
-          maxLength={150}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      <label>
-        <span className="row">
-          <Monitor /> Video quality
-        </span>
-        <select
-          className="video-quality-select"
-          aria-label="Video quality"
-          value={quality}
-          onChange={(e) => {
-            setQuality(e.target.value)
-            localStorage.setItem('quality', e.target.value)
-          }}
-        >
-          <option value="2">Compact · 2 Mbps</option>
-          <option value="4">Balanced · 4 Mbps</option>
-          <option value="8">High detail · 8 Mbps</option>
-        </select>
-      </label>
-      <label>
-        <span className="row">{mic === 'off' ? <MicOff /> : <Mic />} Microphone</span>
-        <select
-          className="microphone-device-select"
-          aria-label="Microphone"
-          value={mic}
-          onChange={(e) => {
-            stopTest()
-            setMic(e.target.value)
-            localStorage.setItem('microphone', e.target.value)
-          }}
-        >
-          <option value="default">System default</option>
-          <option value="off">No microphone</option>
-          {deviceList.map((d, i) => (
-            <option key={d.deviceId} value={d.deviceId}>
-              {d.label || 'Microphone ' + (i + 1)}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div className="stack recorder-settings">
+      <div className="recorder-fields">
+        <label>
+          Video title
+          <input
+            className="recording-title-input"
+            placeholder="Untitled recording"
+            value={title}
+            maxLength={150}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+        <label>
+          <span className="row">
+            <Monitor /> Video quality
+          </span>
+          <select
+            className="video-quality-select"
+            aria-label="Video quality"
+            value={quality}
+            onChange={(e) => {
+              setQuality(e.target.value)
+              localStorage.setItem('quality', e.target.value)
+            }}
+          >
+            <option value="2">Compact · 2 Mbps</option>
+            <option value="4">Balanced · 4 Mbps</option>
+            <option value="8">High detail · 8 Mbps</option>
+          </select>
+        </label>
+        <label>
+          <span className="row">{mic === 'off' ? <MicOff /> : <Mic />} Microphone</span>
+          <select
+            className="microphone-device-select"
+            aria-label="Microphone"
+            value={mic}
+            onChange={(e) => {
+              stopTest()
+              setMic(e.target.value)
+              localStorage.setItem('microphone', e.target.value)
+            }}
+          >
+            <option value="default">System default</option>
+            <option value="off">No microphone</option>
+            {deviceList.map((d, i) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label || 'Microphone ' + (i + 1)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="row">{camera.device === 'off' ? <VideoOff /> : <Webcam />}Camera</span>
+          <select
+            className="camera-device-select"
+            aria-label="Camera"
+            disabled={state !== 'idle'}
+            value={camera.device}
+            onChange={(event) => void camera.select(event.target.value)}
+          >
+            <option value="off">Camera off</option>
+            <option value="default">Default camera</option>
+            {camera.cameraList.map((device, i) => (
+              <option value={device.deviceId} key={device.deviceId}>
+                {device.label || 'Camera ' + (i + 1)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {camera.isOpening && <small role="status">Waiting for camera access…</small>}
+      {camera.error && <p role="alert">{camera.error}</p>}
+      {preview}
       {mic !== 'off' && (
         <>
           <div className="row">
@@ -167,7 +217,7 @@ export const Recorder = (props: RecorderProps) => {
       <button
         className="recorder-start-button primary large"
         onClick={() => start()}
-        disabled={state !== 'idle'}
+        disabled={state !== 'idle' || camera.isOpening}
       >
         <Camera />
         {state === 'saving' ? 'Saving…' : 'Choose screen & record'}

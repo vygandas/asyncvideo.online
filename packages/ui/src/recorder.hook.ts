@@ -1,3 +1,5 @@
+import { useCamera } from './camera.hook'
+import { compositeCamera } from './camera-composite.util'
 import { listMicrophones } from './microphone.util'
 import { type Source } from '@asyncvideo/api-client/source.interface'
 import { desktop } from '@asyncvideo/api-client/desktop'
@@ -20,6 +22,10 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
   const [deviceList, setDevices] = useState<MediaDeviceInfo[]>([])
   const [sourceList, setSources] = useState<Source[]>([])
   const [state, setState] = useState<'idle' | 'picking' | 'recording' | 'paused' | 'saving'>('idle')
+  const camera = useCamera(state === 'idle' || sourceList.length > 0)
+  const [display, setDisplay] = useState<MediaStream>()
+  const [ratio, setRatio] = useState(16 / 9)
+  const dispose = useRef<(() => void) | undefined>(undefined)
   const [unavailableList, setUnavailable] = useState<string[]>([])
   const [label, setLabel] = useState('')
   const [seconds, setSeconds] = useState(0)
@@ -107,6 +113,7 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
     })
     return () => {
       remove?.()
+      dispose.current?.()
       stopTest()
     }
   }, [])
@@ -131,6 +138,12 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
     onBusy(true)
     setState('picking')
     const trackList: MediaStreamTrack[] = []
+    let composite: Awaited<ReturnType<typeof compositeCamera>> | undefined
+    const cleanup = () => {
+      composite?.close()
+      trackList.forEach((track) => track.stop())
+      dispose.current = undefined
+    }
     try {
       if (desktop && !source) {
         const choiceList = await desktop.sources()
@@ -145,16 +158,27 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
         video: { frameRate: 30 },
         audio: false,
       })
-      trackList.push(...screen.getVideoTracks())
+      dispose.current = cleanup
+      const screenTrack = screen.getVideoTracks()[0]
+      trackList.push(screenTrack)
       if (mic !== 'off') {
         const speech = await navigator.mediaDevices.getUserMedia({ audio: micConstraints() })
         trackList.push(...speech.getAudioTracks())
       }
-      if (trackList[0].readyState === 'ended') throw Error('Screen sharing ended')
+      if (camera.stream) {
+        composite = await compositeCamera(screen, camera.stream, camera.placement, () => {
+          setError('The camera overlay stopped working. Recording has ended.')
+          stop()
+        })
+        setDisplay(screen)
+        setRatio(composite.ratio)
+      }
+      if (screenTrack.readyState === 'ended') throw Error('Screen sharing ended')
+      const capture = new MediaStream([composite?.track ?? screenTrack, ...trackList.slice(1)])
       const mimeType = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((v) =>
         MediaRecorder.isTypeSupported(v),
       )
-      const current = (recorder.current = new MediaRecorder(new MediaStream(trackList), {
+      const current = (recorder.current = new MediaRecorder(capture, {
         mimeType,
         videoBitsPerSecond: Number(quality) * 1e6,
       }))
@@ -164,7 +188,9 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
       }
       current.onstop = async () => {
         setState('saving')
-        trackList.forEach((t) => t.stop())
+        cleanup()
+        camera.clear()
+        setDisplay(undefined)
         try {
           const name = title.trim() || 'Recording · ' + new Date().toLocaleString()
           await save(
@@ -181,20 +207,25 @@ export const useRecorder = ({ isWhisperAvailable, save, onBusy }: RecorderProps)
           setState('idle')
         }
       }
-      trackList[0].onended = stop
+      screenTrack.onended = stop
       current.start(1000)
-      setLabel(source?.name || trackList[0].label || 'Shared screen')
+      setLabel(source?.name || screenTrack.label || 'Shared screen')
       setSeconds(0)
       notifyDesktop('recording')
       setState('recording')
     } catch (e) {
-      trackList.forEach((t) => t.stop())
+      cleanup()
+      camera.clear()
+      setDisplay(undefined)
       onBusy(false)
       setError(message(e))
       setState('idle')
     }
   }
   return {
+    camera,
+    display,
+    ratio,
     title,
     setTitle,
     mic,

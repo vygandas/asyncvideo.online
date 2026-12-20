@@ -1,3 +1,4 @@
+import { checkCamera } from './camera'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -66,6 +67,7 @@ export const desktopCheck = async (origin: string, key: string, folder: string) 
     await page.getByText('Stop & share').click()
     await page.getByText('Video ready. Link copied!').waitFor()
     assert.match(await app.evaluate(({ clipboard }) => clipboard.readText()), /\/watch\/[a-f0-9-]+$/)
+    await checkCamera(page, origin, app)
     assert.deepEqual(errorList, [])
   } finally {
     await app.close()

@@ -47,6 +47,14 @@ Wayland uses the desktop shortcut portal. A compositor may require permission or
 
 Screen and microphone access are granted by the operating system. On macOS, check Privacy & Security settings and relaunch after changing permissions. On Linux Wayland, a working PipeWire and desktop portal setup is needed. A system picker may offer only the source chosen through the portal. On Windows check microphone privacy settings. The packaged builds are unsigned during development.
 
+## Camera circle
+
+In the desktop recorder or the browser's **New recording** dialog, the camera starts off. Select **Default camera** or a named webcam and allow camera access. The device list may show more names after you grant permission. On macOS, check **Privacy & Security → Camera** if access was denied.
+
+Drag the circle on the placement guide or focus it and use the arrow keys. Hold Shift for larger steps. **Circle size** controls the diameter as a percentage of the shorter edge of the recording. After choosing a screen or window, use the same controls on the live preview, including while paused. Keep the recorder out of the selected window or hide it in the tray during full-screen capture to avoid recording the preview itself.
+
+The recorder combines the camera and screen locally before upload. Viewers see the circle as part of the video. You cannot remove it from an existing recording. Select **Camera off** before recording to share only the screen. The camera is released on stop, when leaving setup, or when hiding the idle recorder in the tray. Hiding an active recording keeps the camera connected.
+
 ## Optional local captions
 
 Install FFmpeg and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with the `whisper-cli` executable on the app's PATH. Download a compatible multilingual model locally. Set `WHISPER_MODEL` to an absolute path, then launch the app from that environment.
