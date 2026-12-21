@@ -1,27 +1,50 @@
 # Desktop recorder
 
-Run `pnpm install --frozen-lockfile` and `pnpm desktop` from the repository root with Node.js 22.20+ and pnpm 10.33.0. Electron downloads its runtime on first use. To produce an installer for the current platform run `pnpm dist:desktop`. Build output goes to `apps/desktop/dist`.
+## Development builds
+
+The first public release is waiting for code signing. Published installers will appear on [GitHub Releases](https://github.com/vygandas/asyncvideo.online/releases). Development builds are **unsigned** and require **manual updates**. The macOS packages are not notarized. Keep operating system protections enabled. If your device blocks the app, use **New recording** in the web dashboard.
+
+1. Sign in to GitHub and open a successful [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) triggered by a push.
+2. Under **Artifacts**, download the ZIP for your operating system and extract it. If the artifact has expired, choose a newer successful run.
+3. Choose the file for your processor. The examples below use development version `0.1.0-preview.1`. The version in your download may differ.
+
+| Platform | Artifact | File inside the ZIP |
+| --- | --- | --- |
+| Linux x64 | `Asyncvideo-ubuntu-latest` | `Asyncvideo-0.1.0-preview.1.AppImage` |
+| Windows x64 | `Asyncvideo-windows-latest` | `Asyncvideo Setup 0.1.0-preview.1.exe` |
+| macOS · Apple silicon | `Asyncvideo-macos-latest` | `Asyncvideo-0.1.0-preview.1-arm64.dmg` |
+| macOS · Intel | `Asyncvideo-macos-latest` | `Asyncvideo-0.1.0-preview.1.dmg` |
+
+On Windows, run the installer. On macOS, open the matching disk image and drag Asyncvideo into Applications. For Linux, follow the [quick start](#linux-quick-start). Once installed, [connect to your server](#connect-and-record) using its URL and a device key. If you need a server, see the [hosting guide](hosting.md#prebuilt-server-image).
+
+### Updates
+
+Finish pending uploads and quit Asyncvideo from the tray before replacing a development build. Download the new package from a successful run and install it manually. Keep your app profile. [Signed stable releases](releases.md) support optional in-app update checks.
 
 ## Linux quick start
 
-Download the Ubuntu artifact from a successful [build on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain). Extract the ZIP and open the directory containing the AppImage. Adjust the version in the filename if needed.
+In the directory containing the extracted AppImage, run these commands. Adjust the filename to match your build.
 
 ~~~sh
-chmod +x Asyncvideo-0.1.0.AppImage
-./Asyncvideo-0.1.0.AppImage
+chmod +x Asyncvideo-0.1.0-preview.1.AppImage
+./Asyncvideo-0.1.0-preview.1.AppImage
 ~~~
 
-If the system reports `Cannot mount AppImage` or denies a FUSE mount, extract the package in a new directory and run the executable directly. These commands work without administrator access.
+On Linux distributions without FUSE, the AppImage also supports extraction into a fresh directory.
 
 ~~~sh
-mkdir -m 700 asyncvideo-0.1.0 &&
-  (cd asyncvideo-0.1.0 && ../Asyncvideo-0.1.0.AppImage --appimage-extract >/dev/null) &&
-  ./asyncvideo-0.1.0/squashfs-root/asyncvideo
+mkdir -m 700 asyncvideo-0.1.0-preview.1 &&
+  (cd asyncvideo-0.1.0-preview.1 && ../Asyncvideo-0.1.0-preview.1.AppImage --appimage-extract >/dev/null) &&
+  ./asyncvideo-0.1.0-preview.1/squashfs-root/asyncvideo
 ~~~
 
-Keep the extracted directory together. On subsequent launches run `./asyncvideo-0.1.0/squashfs-root/asyncvideo`. Extract each new build into a fresh directory.
+Keep the extracted directory together. On subsequent launches run `./asyncvideo-0.1.0-preview.1/squashfs-root/asyncvideo`. Extract each new build into a fresh directory.
 
 For app menu and Wayland integration, use an AppImage integration tool that installs the bundled *online.asyncvideo.recorder.desktop* entry. For a shortcut that works even after quitting, assign a key in your desktop's keyboard settings to the full path of the AppImage or the extracted executable. Clear the app's own shortcut if you use the same combination. Launching again shows the existing recorder.
+
+## Build from source
+
+Clone the [repository](https://github.com/vygandas/asyncvideo.online) and install Node.js 22.20+ and pnpm 10.33.0. Run `pnpm install --frozen-lockfile` and `pnpm desktop` from the repository root. Electron downloads its runtime on first use. To produce an installer for the current platform run `pnpm dist:desktop`. Build output goes to `apps/desktop/dist`.
 
 ## Shortcuts and system tray
 

@@ -4,7 +4,7 @@ git diff --quiet && git diff --cached --quiet || {
   echo "Commit or set aside changes so verification tests the version being pushed." >&2
   exit 1
 }
-if git ls-files | grep -E '(^|/)(\.env($|\.(local|production|development|test)$)|.*\.(pem|key|p12)$|node_modules/|\.data/)'; then
+if git ls-files | grep -Ei '(^|/)(\.env($|\.(local|production|development|test)$)|.*\.(pem|key|p12|pfx|certSigningRequest)$|node_modules/|\.data/)'; then
   echo "Remove local or sensitive files from the index." >&2
   exit 1
 fi

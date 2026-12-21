@@ -2,7 +2,13 @@
 
 ## Prebuilt server image
 
-From a successful main branch build, download and extract **Asyncvideo-server-linux-amd64**. Artifacts expire after seven days. Check out the matching source commit for its Compose file and setup script. On a new installation run
+The first public release is waiting for code signing. Published downloads will appear on [GitHub Releases](https://github.com/vygandas/asyncvideo.online/releases). For development, the main branch builds a Linux AMD64 Docker image for the API and worker. Use Docker with Compose and Node.js 22.20 or newer.
+
+1. Sign in to GitHub and open a successful [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) triggered by a push. The server artifact expires after seven days.
+2. Under **Artifacts**, download `Asyncvideo-server-linux-amd64` and extract the ZIP. Leave `asyncvideo-server.tar.gz` compressed.
+3. Open the commit linked from that run and check out the matching source. Put `asyncvideo-server.tar.gz` beside `compose.yaml` in the repository root.
+
+For a new local installation, run the following in that folder. For a public deployment, configure the [first-start settings](#first-start) in the generated `.env` before starting Compose.
 
 ~~~sh
 docker load -i asyncvideo-server.tar.gz
@@ -11,7 +17,9 @@ docker compose pull postgres
 docker compose up -d --no-build --wait
 ~~~
 
-For an offline host, first transfer PostgreSQL 17 Alpine as a Docker image too and skip the pull. The server archive provides the *asyncvideo:local* image for both API and worker. Keep the existing environment file and volumes when upgrading. Back up the database and storage first.
+Open [localhost:3080](http://localhost:3080) and sign in with `admin@example.test` and the generated `ADMIN_PASSWORD` in `.env`. For an offline host, transfer and load the `postgres:17-alpine` image too and skip the pull. The server archive supplies `asyncvideo:local` for both API and worker.
+
+Updates are manual. [Back up the database and media](backup.md) before upgrading. Keep the existing Compose project name, environment file and volumes. Use the Compose files from the same commit as the new archive, load the image, then run `docker compose up -d --no-build --wait` to update both services. Run the setup script only on the first installation.
 
 ## First start
 

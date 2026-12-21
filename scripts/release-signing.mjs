@@ -1,8 +1,8 @@
-import { createHash, createPrivateKey, sign, verify } from 'node:crypto'
-import { createReadStream } from 'node:fs'
+import { createPrivateKey, sign, verify } from 'node:crypto'
 import { readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readFeed, releaseKey, releaseVersion } from '../apps/desktop/src/release-manifest.cjs'
+import { releaseDigests } from './release-digests.mjs'
 
 export const signRelease = async (env, folder) => {
   const {
@@ -40,21 +40,7 @@ export const signRelease = async (env, folder) => {
   ].sort()
   if (JSON.stringify(fileList) !== JSON.stringify(requiredList))
     throw Error('Missing or unexpected release files. Expected ' + requiredList.join(', '))
-  const files = {}
-  let checksums = ''
-  for (const name of fileList) {
-    const sha256 = createHash('sha256')
-    const sha512 = createHash('sha512')
-    let size = 0
-    for await (const chunk of createReadStream(join(folder, name))) {
-      sha256.update(chunk)
-      sha512.update(chunk)
-      size += chunk.length
-    }
-    if (!size) throw Error('Empty release file ' + name)
-    files[name] = { size, sha512: sha512.digest('base64') }
-    checksums += sha256.digest('hex') + '  ' + name + '\n'
-  }
+  const { files, checksums } = await releaseDigests(folder, fileList)
   const data = Buffer.from(JSON.stringify({ tag, repository, files }))
   const envelope = { payload: data.toString('base64'), signature: signed(data).toString('base64') }
   await writeFile(join(folder, 'updates.json'), JSON.stringify(envelope))

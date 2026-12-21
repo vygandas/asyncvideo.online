@@ -5,7 +5,20 @@
 
 Record a screen or window, stop, and paste the link. Your organization owns the domain, database, video files and device credentials. Viewers can open an unlisted link in a browser without an account.
 
-Asyncvideo is an early self-hosted release under [AGPL-3.0-only](LICENSE). It runs without a vendor login, cloud transcription service or GPU.
+## Downloads
+
+The first public release is waiting for code signing. Published installers will appear on [GitHub Releases](https://github.com/vygandas/asyncvideo.online/releases). To record today, open **New recording** in your server’s web dashboard or [run Asyncvideo locally](#run-locally-with-docker-compose).
+
+Developers can sign in to GitHub, open a successful [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) for a push and download a ZIP from **Artifacts**. Development builds are **unsigned** and require **manual updates**.
+
+| Platform | Artifact | Guide |
+| --- | --- | --- |
+| Linux x64 | `Asyncvideo-ubuntu-latest` | [AppImage](docs/desktop.md#linux-quick-start) |
+| Windows x64 | `Asyncvideo-windows-latest` | [EXE installer](docs/desktop.md#development-builds) |
+| macOS · Apple silicon and Intel | `Asyncvideo-macos-latest` | [DMG](docs/desktop.md#development-builds) |
+| Server · Linux AMD64 | `Asyncvideo-server-linux-amd64` | [Docker image](docs/hosting.md#prebuilt-server-image) |
+
+Asyncvideo runs without a vendor login, cloud transcription service or GPU.
 
 <p>
   <img src="docs/images/recorder.png" width="337" alt="Linux desktop recorder with camera, microphone, quality and caption controls">
@@ -41,15 +54,7 @@ Enable **Desktop audio** separately for each recording that needs it. In a brows
 
 In **Users**, create accounts for other members. In **API keys**, choose the account and give each device a name. Save the key when shown. Enter the server URL and key in the desktop app. A recorder can manage its owner's videos. Account administration requires a signed-in browser.
 
-| Platform | Release target |
-| --- | --- |
-| Linux x64 | AppImage with signed checksums |
-| Windows x64 | Authenticode-signed NSIS installer |
-| macOS Intel and Apple silicon | Signed and notarized DMG and ZIP |
-
-These are targets for [signed releases](docs/releases.md). A maintainer needs to configure signing credentials before publishing the first one. In an installed release, opt in to GitHub update checks under **Preferences**. Choose **Download** when an update is available, then **Restart and install** after recording and uploading finish. Development builds and extracted AppImages require manual updates.
-
-Each [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) builds development packages on native GitHub Actions runners. Sign in to GitHub, open a successful run and download the artifact for your operating system. Development builds are unsigned. The server artifact for Linux x64 contains the tested Docker image. See [offline installation](docs/hosting.md#prebuilt-server-image). Tagged releases also publish the server image.
+Finish pending uploads and quit the app before replacing a development build. In-app updates are reserved for [signed stable releases](docs/releases.md). If your operating system blocks an unsigned build, keep its protections enabled and use the browser recorder.
 
 While the recorder is running, press **Ctrl + Shift + Space** to bring it forward. Use **Command + Shift + Space** on macOS. Open **Preferences** to assign another combination or change what happens when you close the window. See [desktop setup](docs/desktop.md) for running from source, OS permissions, local captions and release checks.
 

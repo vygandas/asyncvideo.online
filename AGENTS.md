@@ -24,6 +24,14 @@ We don't want someone just locking it as a private project. Tho commercial use i
 
 App builds and docker builds running on GitHub Actions.
 
+## Shipping releases
+
+- When asked to ship, follow [the release guide](docs/releases.md). A push to main produces temporary development artifacts. A release must have a permanent GitHub Releases page with downloads that work when signed out.
+- Choose a new semantic version, update `apps/desktop/package.json` and write `docs/releases/vX.Y.Z.md` before tagging. Explain the user-visible changes, supported OS and architectures, installation, upgrades, known limitations and where to report problems. Include direct installer links, server image, matching source and checksums.
+- Run `pnpm check` and the relevant installation and recording tests. Verify the successful main push run for the exact release commit, including Windows x64, macOS Intel and Apple silicon, Linux x64 and the server. Create an annotated tag on that commit only when publication is authorized. Never replace a published tag.
+- Stable `vX.Y.Z` tags publish automatically. Require Authenticode, Developer ID and notarization, signed checksums and a signed updater manifest. Keep keys, signing requests and passwords outside the checkout. If signing is unavailable, stop stable publication. The manual preview workflow stages an unsigned `vX.Y.Z-preview.N` draft only. Get explicit approval before publishing it, label OS warnings and manual updates, and keep it out of Latest and the stable feed.
+- Verify the release page, each download, hashes, signatures, source revision and server image access. Update README and install guides with working public links. Report the tag, commit, downloads and any untested platforms. Never present an Actions artifact or a draft as a public release.
+
 ## Realtime updates
 
 Using Redux Toolkit RTK Query with Websocket middleware.

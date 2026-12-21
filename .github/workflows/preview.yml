@@ -1,0 +1,50 @@
+name: Draft preview
+on:
+  workflow_dispatch:
+concurrency: preview-draft
+permissions:
+  actions: read
+  contents: write
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Find a successful main push check for this exact commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/checked-release.sh
+      - name: Download the checked desktop and server artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.check.outputs.run-id }}
+          pattern: Asyncvideo-*
+          merge-multiple: false
+          path: builds
+      - name: Prepare the five downloads
+        env:
+          PREVIEW_TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          node scripts/prepare-preview.mjs builds dist/preview
+          (cd dist/preview && sha256sum --check SHA256SUMS)
+      - name: Create a private draft and verify uploaded files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          notes="docs/releases/$PREVIEW_TAG.md"
+          for asset in dist/preview/*; do
+            grep -Fq "/releases/download/$PREVIEW_TAG/${asset##*/})" "$notes"
+          done
+          sed "s|/$PREVIEW_TAG/docs/|/$GITHUB_SHA/docs/|g" "$notes" > "$RUNNER_TEMP/notes.md"
+          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --draft --prerelease --latest=false \
+            --title "Asyncvideo $PREVIEW_TAG · Developer preview" \
+            --notes-file "$RUNNER_TEMP/notes.md" dist/preview/*
+          bash scripts/verify-release-draft.sh "$PREVIEW_TAG" dist/preview true

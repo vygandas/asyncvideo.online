@@ -1,11 +1,25 @@
 name: Release
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 permissions:
   contents: read
 jobs:
+  preflight:
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check release notes, package version and successful CI on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/checked-release.sh
   desktop:
+    needs: preflight
     uses: ./.github/workflows/desktop.yml
     secrets:
       CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -48,6 +62,7 @@ jobs:
             --build-arg "SOURCE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" \
             -t "$image:$GITHUB_REF_NAME" .
           docker push "$image:$GITHUB_REF_NAME"
-          cd builds
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --notes "Server image $image:$GITHUB_REF_NAME. See docs/releases.md for installer verification." ./*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --target "$GITHUB_SHA" --draft \
+            --title "Asyncvideo $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md" builds/*
+          bash scripts/verify-release-draft.sh "$GITHUB_REF_NAME" builds false
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest

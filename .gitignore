@@ -9,6 +9,11 @@ dist/
 apps/desktop/renderer/
 test-results/
 asyncvideo-server.tar.gz
+*.pem
+*.key
+*.p12
+*.pfx
+*.certSigningRequest
 
 .next/
 out/

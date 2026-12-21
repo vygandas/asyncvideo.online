@@ -69,6 +69,6 @@ Inspect the screenshots in *test-results/* and click through the affected screen
 
 ## Releases
 
-Branch builds are unsigned development packages. The [release guide](docs/releases.md) covers the credentials and verification steps for a stable `vX.Y.Z` tag. The [release workflow](.github/workflows/release.yml) checks the platform packages, signs the update manifest and checksums, and publishes the installers and corresponding server image. Keep the matching source available and confirm the registry package is public before announcing a release.
+Set the desktop version, write the matching [release notes](docs/releases/v0.1.0-preview.1.md) and follow the [release checklist](docs/releases.md#prepare-a-version). Branch builds are unsigned development packages. [Draft preview](.github/workflows/preview.yml) collects the checked installers and server archive for review. Pushing a stable `vX.Y.Z` tag triggers [signed publication](.github/workflows/release.yml). Confirm the downloads, matching source and container image are available without signing in before announcing a release.
 
 Report suspected security problems privately to the repository maintainers. Avoid posting private recordings, access keys or share URLs in issues.

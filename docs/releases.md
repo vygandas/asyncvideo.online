@@ -1,6 +1,29 @@
-# Desktop releases
+# Asyncvideo releases
 
-## Install and update
+## Prepare a version
+
+1. Pick a fresh semantic version. Update `apps/desktop/package.json` and write `docs/releases/v<version>.md` in the same commit. Use the [first preview notes](releases/v0.1.0-preview.1.md) as a layout example. Cover user-visible changes, supported platforms, installation, upgrades, limitations, download verification and feedback. Use links pinned to that version. Check each filename against the release output. For stable releases link to the tagged GHCR image and include signature verification instructions.
+2. Run the [validation steps](#validate-a-release). Push the reviewed commit to main. Wait for the **Check** push run to finish successfully for that exact commit, including all three native runners and the server. A branch artifact is a temporary development build.
+3. Use one of the two paths below. Keep release tags immutable. Fix a published build with a new patch or preview number. Before announcing it, verify the release page, each download, hashes, matching source and server access while signed out. Update the README and desktop and hosting guides to point directly to those verified downloads.
+
+### Developer preview
+
+Set a version such as `0.1.0-preview.1`. Run **Actions → Draft preview → Run workflow → main** while the checked server artifact is still available. The [workflow](../.github/workflows/preview.yml) stages four desktop downloads, the Linux AMD64 server image and `SHA256SUMS`. It compares the uploaded files with local SHA-256 digests and leaves a **draft**. The download links in the notes become live when published.
+
+Review the draft and its target commit. Never publish an unsigned build without explicit owner approval. If approved, create and push the matching annotated preview tag on that exact commit, publish as a **pre-release** and leave **Latest** off. Preview packages receive manual updates. The checksums detect damaged files and do not authenticate the publisher. Keep OS protections enabled.
+
+### Stable release
+
+Finish [signing setup](#configure-a-publisher) first. Pushing a stable tag **publishes automatically**. Set `TAG` to a new stable tag such as `v0.1.0` and `COMMIT` to the verified full main commit SHA. When authorized, run
+
+~~~sh
+git tag -a "$TAG" "$COMMIT" -m "Asyncvideo $TAG"
+git push origin "refs/tags/$TAG"
+~~~
+
+Watch the **Release** workflow through completion. Inspect the published installers and update files, verify signatures and pull the matching `ghcr.io/<owner>/<repo>:<tag>` image anonymously. A failed upload check should leave a draft for inspection.
+
+## Install and update a signed release
 
 Choose an installer from a [published GitHub release](https://github.com/vygandas/asyncvideo.online/releases). The [development artifacts](desktop.md#linux-quick-start) built on branches and pull requests are unsigned and have no update feed.
 
@@ -42,7 +65,19 @@ Self-hosting an Asyncvideo server does not require code-signing credentials. Onl
 | Variables for Windows | `AZURE_ENDPOINT`, `AZURE_ACCOUNT`, `AZURE_PROFILE`, `WIN_PUBLISHER_NAME` matching the certificate's common name |
 | Update key | `UPDATE_SIGNING_KEY` secret with the base64 PKCS#8 DER private key and `UPDATE_PUBLIC_KEY` variable with the matching base64 SPKI DER public key |
 
-For the platform setup, see [electron-builder signing](https://www.electron.build/v26/docs/features/code-signing/) and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+### Windows
+
+1. Select the intended directory and a [paid Azure subscription](https://learn.microsoft.com/en-us/azure/artifact-signing/faq). Free, trial and sponsored subscriptions are ineligible. Under **Subscriptions → Resource providers**, register `Microsoft.CodeSigning`.
+2. Follow the [Artifact Signing quickstart](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart). Create a signing account, assign the identity verifier role and complete **Public Trust** identity validation. Choose the correct legal identity. After approval, create a **Public Trust** certificate profile. Record the regional endpoint, account name, profile name and publisher common name in the four Windows variables.
+3. Register a dedicated Microsoft Entra application for the release job. Assign its service principal the [Artifact Signing Certificate Profile Signer role](https://learn.microsoft.com/en-us/azure/artifact-signing/concept-resources-roles) scoped to the profile. Save the tenant ID, application ID and client secret value in the Windows secrets. Track expiry and rotate the secret before it expires.
+
+### macOS
+
+1. With an active [Apple Developer Program membership](https://developer.apple.com/help/account/membership/program-enrollment/), the Account Holder creates a [Developer ID Application](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) certificate for distribution outside the App Store. Use a fresh [certificate signing request](https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request/) and retain its matching private key. Only the request goes to Apple.
+2. Download the certificate. Export the certificate and matching private key as a password-protected `.p12` from Keychain Access. Back up the signing identity securely. Set `CSC_KEY_PASSWORD` to the export password. Send the encoded identity directly to GitHub from a trusted machine with `openssl base64 -A -in developer-id.p12 | gh secret set CSC_LINK --repo "$REPOSITORY"`.
+3. Set the Apple Account email, team ID and a dedicated [app-specific password](https://support.apple.com/en-us/102654) for [notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Keep the Apple Account password out of CI.
+
+### Update signatures
 
 To create an Ed25519 keypair once, use an access-controlled folder **outside the checkout**. The following commands use OpenSSL and an authenticated GitHub CLI. Set `REPOSITORY` to your own `owner/repo`. Back up the private key securely and publish only the public key for users to verify.
 
