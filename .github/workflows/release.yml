@@ -123,6 +123,10 @@ jobs:
             --title "Asyncvideo $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md" builds/*
           bash scripts/verify-release-draft.sh "$RELEASE_TAG" builds false
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for delay in 5 15 30; do
+            if docker push "$SERVER_IMAGE"; then exit 0; fi
+            sleep "$delay"
+          done
           docker push "$SERVER_IMAGE"
       - name: Recheck the version, tag the merge and publish as Latest
         env:
