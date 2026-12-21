@@ -12,12 +12,6 @@ on:
         required: false
       APPLE_TEAM_ID:
         required: false
-      AZURE_TENANT_ID:
-        required: false
-      AZURE_CLIENT_ID:
-        required: false
-      AZURE_CLIENT_SECRET:
-        required: false
 permissions:
   contents: read
 jobs:
@@ -25,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.ref_type == 'tag' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
     timeout-minutes: 65
     runs-on: ${{ matrix.os }}
     steps:
@@ -51,28 +45,6 @@ jobs:
         env:
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
         run: pnpm --filter @asyncvideo/desktop release
-      - name: Sign and verify Windows installer
-        if: github.ref_type == 'tag' && runner.os == 'Windows'
-        env:
-          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          AZURE_ENDPOINT: ${{ vars.AZURE_ENDPOINT }}
-          AZURE_ACCOUNT: ${{ vars.AZURE_ACCOUNT }}
-          AZURE_PROFILE: ${{ vars.AZURE_PROFILE }}
-          WIN_PUBLISHER_NAME: ${{ vars.WIN_PUBLISHER_NAME }}
-        shell: pwsh
-        run: |
-          pnpm --filter @asyncvideo/desktop release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $version = $env:GITHUB_REF_NAME.Substring(1)
-          foreach ($file in @("Asyncvideo-$version.exe", "win-unpacked/Asyncvideo.exe")) {
-            $signature = Get-AuthenticodeSignature -FilePath "apps/desktop/dist/$file"
-            if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) { throw "Invalid Authenticode signature on $file" }
-            $name = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
-            if ($name -ne $env:WIN_PUBLISHER_NAME) { throw "Unexpected publisher for $file" }
-          }
       - name: Sign, notarize and verify both macOS architectures
         if: github.ref_type == 'tag' && runner.os == 'macOS'
         env:

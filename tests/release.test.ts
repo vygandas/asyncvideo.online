@@ -31,6 +31,40 @@ test('release settings fail closed for absent credentials, invalid keys and unst
   assert.deepEqual(releaseConfig(env, 'linux').extraMetadata, { version: '1.2.3', updateFeed: feed })
 })
 
+test('Windows uses the Azure CLI session and passes only signing metadata to the builder', () => {
+  const azure = {
+    AZURE_TENANT_ID: '11111111-1111-4111-8111-111111111111',
+    AZURE_CLIENT_ID: '22222222-2222-4222-8222-222222222222',
+    AZURE_ENDPOINT: 'https://wus2.codesigning.azure.net/',
+    AZURE_ACCOUNT: 'example',
+    AZURE_PROFILE: 'desktop',
+    WIN_PUBLISHER_NAME: 'Example Publisher',
+  }
+  const windows = { ...env, ...azure }
+  for (const name of Object.keys(azure))
+    assert.throws(() => releaseConfig({ ...windows, [name]: '  ' }, 'win32'), new RegExp(name))
+  for (const endpoint of [
+    'http://example.test',
+    'https://user@example.test',
+    'https://example.test/path',
+  ])
+    assert.throws(
+      () => releaseConfig({ ...windows, AZURE_ENDPOINT: endpoint }, 'win32'),
+      /AZURE_ENDPOINT/,
+    )
+
+  const config = releaseConfig(windows, 'win32')
+  assert.equal(config.forceCodeSigning, true)
+  assert.equal(config.win.verifyUpdateCodeSignature, true)
+  assert.deepEqual(config.extraMetadata, { version: '1.2.3', updateFeed: feed })
+  assert.deepEqual(config.win.azureSignOptions, {
+    endpoint: azure.AZURE_ENDPOINT,
+    codeSigningAccountName: azure.AZURE_ACCOUNT,
+    certificateProfileName: azure.AZURE_PROFILE,
+    publisherName: azure.WIN_PUBLISHER_NAME,
+  })
+})
+
 test('release signing checks the exact installer inventory and binds assets to this repository', async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'asyncvideo-release-'))
   t.after(() => rm(folder, { recursive: true, force: true }))

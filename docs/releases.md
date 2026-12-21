@@ -61,15 +61,20 @@ Self-hosting an Asyncvideo server does not require code-signing credentials. Onl
 | GitHub setting | Required values |
 | --- | --- |
 | Secrets for Apple | `CSC_LINK` containing a base64-encoded Developer ID Application certificate and private key in PKCS#12 format, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` |
-| Secrets for Windows | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` for a principal authorized to sign with the selected Azure Artifact Signing profile |
-| Variables for Windows | `AZURE_ENDPOINT`, `AZURE_ACCOUNT`, `AZURE_PROFILE`, `WIN_PUBLISHER_NAME` matching the certificate's common name |
+| Variables in the `windows-signing` environment | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_ENDPOINT`, `AZURE_ACCOUNT`, `AZURE_PROFILE`, `WIN_PUBLISHER_NAME` |
 | Update key | `UPDATE_SIGNING_KEY` secret with the base64 PKCS#8 DER private key and `UPDATE_PUBLIC_KEY` variable with the matching base64 SPKI DER public key |
 
 ### Windows
 
 1. Select the intended directory and a [paid Azure subscription](https://learn.microsoft.com/en-us/azure/artifact-signing/faq). Free, trial and sponsored subscriptions are ineligible. Under **Subscriptions → Resource providers**, register `Microsoft.CodeSigning`.
-2. Follow the [Artifact Signing quickstart](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart). Create a signing account, assign the identity verifier role and complete **Public Trust** identity validation. Choose the correct legal identity. After approval, create a **Public Trust** certificate profile. Record the regional endpoint, account name, profile name and publisher common name in the four Windows variables.
-3. Register a dedicated Microsoft Entra application for the release job. Assign its service principal the [Artifact Signing Certificate Profile Signer role](https://learn.microsoft.com/en-us/azure/artifact-signing/concept-resources-roles) scoped to the profile. Save the tenant ID, application ID and client secret value in the Windows secrets. Track expiry and rotate the secret before it expires.
+2. Follow the [Artifact Signing quickstart](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart). Create a signing account, assign the identity verifier role and complete **Public Trust** identity validation. Check the representative's name against their ID before submitting. After approval, create a **Public Trust** certificate profile. Copy the regional HTTPS endpoint, account name, profile name and exact publisher common name into the corresponding environment variables.
+3. In GitHub, create the `windows-signing` environment. Allow only the `main` branch and numeric release tags. For example, the tag rule `v[0-9].[0-9].[0-9]` covers single-digit components. Add rules for longer components as needed. Protect pushes to main and release tags since workflows on these refs can sign binaries.
+4. Create a dedicated user-assigned managed identity in Azure. Grant it [Artifact Signing Certificate Profile Signer](https://learn.microsoft.com/en-us/azure/artifact-signing/tutorial-assign-roles) at the scope of the individual certificate profile. Set `AZURE_TENANT_ID` and `AZURE_CLIENT_ID` to the identity's tenant and client IDs.
+5. Add a [federated credential](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-azure) to that identity. Use issuer `https://token.actions.githubusercontent.com` and audience `api://AzureADTokenExchange`. For GitHub's default subject, read the repository's `sub_claim_prefix` with `gh api repos/OWNER/REPO/actions/oidc/customization/sub` and append `:environment:windows-signing`. Preserve the numeric owner and repository IDs when present. GitHub obtains temporary Azure credentials during each signing job.
+
+Run [Test Windows signing](../.github/workflows/windows-signing.yml) manually from **main**. The Windows runner uses the real publisher and a temporary update key for version `0.0.0`. It verifies both Authenticode signatures, timestamps and publisher names. It installs the package, checks that the installed executable matches the signed one and launches the recorder to test update preferences. The manual run uploads no packages and creates no release or tag.
+
+Find the certificate history in **Artifact Signing account → Certificate Profiles → your profile**. [Azure manages the private key and automatically renews the signing certificates](https://learn.microsoft.com/en-us/azure/artifact-signing/concept-certificate-management). Maintain access to the Azure directory and renew the organization validation before it expires. Keep separate backups of the Apple and update signing keys.
 
 ### macOS
 

@@ -38,14 +38,18 @@ const releaseConfig = (env, platform) => {
     }
   }
   if (platform !== 'win32') throw Error('Unsupported release target')
-  for (const name of ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET']) setting(name)
+  for (const name of ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID']) setting(name)
+  const endpoint = setting('AZURE_ENDPOINT')
+  const url = URL.parse(endpoint)
+  if (url?.protocol !== 'https:' || (endpoint !== url.origin && endpoint !== url.origin + '/'))
+    throw Error('AZURE_ENDPOINT must be an HTTPS origin')
   return {
     ...config,
     win: {
       artifactName: 'Asyncvideo-${version}.${ext}',
       verifyUpdateCodeSignature: true,
       azureSignOptions: {
-        endpoint: setting('AZURE_ENDPOINT'),
+        endpoint,
         codeSigningAccountName: setting('AZURE_ACCOUNT'),
         certificateProfileName: setting('AZURE_PROFILE'),
         publisherName: setting('WIN_PUBLISHER_NAME'),

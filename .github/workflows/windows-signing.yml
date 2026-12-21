@@ -1,0 +1,91 @@
+name: Test Windows signing
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      stable_tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && github.ref_type == 'tag' &&
+      github.ref_name == inputs.stable_tag && startsWith(github.ref_name, 'v') &&
+      !contains(github.ref_name, '-') && !contains(github.ref_name, '+'))
+    runs-on: windows-latest
+    timeout-minutes: 65
+    environment: windows-signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @asyncvideo/desktop build
+      - name: Authenticate to Azure with GitHub OIDC
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2
+        with:
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          allow-no-subscriptions: true
+      - name: Sign and verify the Windows installer and recorder
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_ENDPOINT: ${{ vars.AZURE_ENDPOINT }}
+          AZURE_ACCOUNT: ${{ vars.AZURE_ACCOUNT }}
+          AZURE_PROFILE: ${{ vars.AZURE_PROFILE }}
+          WIN_PUBLISHER_NAME: ${{ vars.WIN_PUBLISHER_NAME }}
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $env:GITHUB_REF_NAME = 'v0.0.0'
+            $env:UPDATE_PUBLIC_KEY = node -p "require('node:crypto').generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64')"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          pnpm --filter @asyncvideo/desktop release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          foreach ($file in @("Asyncvideo-$version.exe", "win-unpacked/Asyncvideo.exe")) {
+            $signature = Get-AuthenticodeSignature -LiteralPath "apps/desktop/dist/$file"
+            if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) { throw "Invalid Authenticode signature on $file" }
+            $name = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+            if ($name -cne $env:WIN_PUBLISHER_NAME) { throw "Unexpected publisher for $file" }
+            Write-Host "Verified timestamped signature from $name on $file"
+          }
+          "installer=apps/desktop/dist/Asyncvideo-$version.exe" >> $env:GITHUB_OUTPUT
+        id: package
+      - name: Install the signed recorder and check update preferences
+        shell: pwsh
+        env:
+          INSTALLER: ${{ steps.package.outputs.installer }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'asyncvideo-install'
+          $target = Join-Path $root 'win-unpacked'
+          $install = Start-Process -FilePath $env:INSTALLER -ArgumentList '/S', "/D=$target" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Installer failed with exit code $($install.ExitCode)" }
+          $signed = Get-FileHash -LiteralPath 'apps/desktop/dist/win-unpacked/Asyncvideo.exe'
+          $installed = Get-FileHash -LiteralPath (Join-Path $target 'Asyncvideo.exe')
+          if ($installed.Hash -ne $signed.Hash) { throw 'Installed recorder differs from the signed app' }
+          $env:GITHUB_REF_TYPE = 'tag'
+          node scripts/smoke-desktop.mjs "$root"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: Asyncvideo-windows-latest
+          if-no-files-found: error
+          path: |
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/*.exe.blockmap
+            apps/desktop/dist/latest.yml
