@@ -33,12 +33,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @asyncvideo/desktop build
       - name: Authenticate to Azure with GitHub OIDC
-        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e
         with:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           allow-no-subscriptions: true
       - name: Sign and verify the Windows installer and recorder
+        id: package
         env:
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
@@ -65,7 +66,6 @@ jobs:
             Write-Host "Verified timestamped signature from $name on $file"
           }
           "installer=apps/desktop/dist/Asyncvideo-$version.exe" >> $env:GITHUB_OUTPUT
-        id: package
       - name: Install the signed recorder and check update preferences
         shell: pwsh
         env:
