@@ -31,6 +31,7 @@ export const signRelease = async (env, folder) => {
     base + '.AppImage',
     base + '.exe',
     base + '.exe.blockmap',
+    base + '-server-linux-amd64.tar.gz',
     ...['x64', 'arm64'].flatMap((arch) =>
       ['.dmg', '.zip', '.zip.blockmap'].map((ext) => base + '-' + arch + ext),
     ),

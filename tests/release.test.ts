@@ -77,6 +77,7 @@ test('release signing checks the exact installer inventory and binds assets to t
     base + '.AppImage',
     base + '.exe',
     base + '.exe.blockmap',
+    base + '-server-linux-amd64.tar.gz',
     base + '-arm64.dmg',
     base + '-arm64.zip',
     base + '-arm64.zip.blockmap',
@@ -104,6 +105,7 @@ test('release signing checks the exact installer inventory and binds assets to t
   modified.payload = Buffer.from('{"version":"9.9.9"}').toString('base64')
   assert.throws(() => readManifest(JSON.stringify(modified), feed), /Untrusted/)
   const checksums = await readFile(join(folder, 'SHA256SUMS'))
+  assert.ok(checksums.toString().includes('  ' + base + '-server-linux-amd64.tar.gz\n'))
   const signature = await readFile(join(folder, 'SHA256SUMS.sig'))
   assert.ok(verify(null, checksums, keys.publicKey, signature))
   assert.ok(!verify(null, Buffer.from('tampered'), keys.publicKey, signature))
