@@ -10,11 +10,5 @@ elif [[ "$GITHUB_REF" != refs/heads/main || ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+
   exit 1
 fi
 grep -q '[^[:space:]]' "docs/releases/$tag.md"
-runs="repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs"
-id=$(gh api "$runs?event=push&branch=main&status=success&head_sha=$GITHUB_SHA" |
-  jq -er 'first(.workflow_runs[] | select(
-    .head_repository.full_name == env.GITHUB_REPOSITORY and
-    .head_sha == env.GITHUB_SHA and .head_branch == "main" and
-    .event == "push" and .status == "completed" and .conclusion == "success"
-  ) | .id)')
-printf 'run-id=%s\ntag=%s\n' "$id" "$tag" >> "$GITHUB_OUTPUT"
+bash scripts/check-main-run.sh
+printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"

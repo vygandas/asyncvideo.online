@@ -1,29 +1,53 @@
 name: Release
 on:
   push:
+    branches: [main]
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+concurrency:
+  group: signed-release
+  queue: max
 permissions:
   contents: read
 jobs:
   preflight:
     outputs:
-      tag: ${{ steps.check.outputs.tag }}
+      tag: ${{ steps.patch.outputs.tag || steps.manual.outputs.tag }}
+      previous_tag: ${{ steps.patch.outputs.previous_tag }}
+      pr_number: ${{ steps.patch.outputs.pr_number }}
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Wait for the main build and identify a merged product change
+        if: github.ref == 'refs/heads/main'
+        id: patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/check-main-run.sh
+          node scripts/plan-patch.mjs
       - name: Check release notes, package version and successful CI on main
-        id: check
+        if: github.ref_type == 'tag'
+        id: manual
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/checked-release.sh
   desktop:
     needs: preflight
+    if: needs.preflight.outputs.tag != ''
     uses: ./.github/workflows/desktop.yml
+    with:
+      stable_tag: ${{ needs.preflight.outputs.tag }}
     secrets:
       CSC_LINK: ${{ secrets.CSC_LINK }}
       CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -32,6 +56,7 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
   windows:
     needs: preflight
+    if: needs.preflight.outputs.tag != ''
     permissions:
       contents: read
       id-token: write
@@ -39,43 +64,71 @@ jobs:
     with:
       stable_tag: ${{ needs.preflight.outputs.tag }}
   publish:
-    needs: [desktop, windows]
+    needs: [preflight, desktop, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
+      pull-requests: read
+    env:
+      RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
+      PREVIOUS_TAG: ${{ needs.preflight.outputs.previous_tag }}
+      PR_NUMBER: ${{ needs.preflight.outputs.pr_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           merge-multiple: true
           path: builds
       - name: Build the server image and offline download
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_REF_NAME"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$RELEASE_TAG"
           docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --build-arg "SOURCE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" \
             -t "$image" .
-          docker save "$image" | gzip -1 > "builds/Asyncvideo-${GITHUB_REF_NAME#v}-server-linux-amd64.tar.gz"
+          docker save "$image" | gzip -1 > "builds/Asyncvideo-${RELEASE_TAG#v}-server-linux-amd64.tar.gz"
           echo "SERVER_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Verify release inventory and sign updates
         env:
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          node scripts/sign-release.mjs
+          test "$UPDATE_PUBLIC_KEY" = "$(cat docs/releases/update-public.b64)"
+          GITHUB_REF_NAME="$RELEASE_TAG" node scripts/sign-release.mjs
           cd builds
           sha256sum --check SHA256SUMS
-      - name: Publish the server image and verified downloads
+      - name: Generate install instructions and notes for the merged PR
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          title=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .title)
+          notes="docs/releases/$RELEASE_TAG.md"
+          PR_TITLE="$title" GITHUB_REF_NAME="$RELEASE_TAG" node scripts/patch-notes.mjs > "$notes"
+          grep -Fq "/releases/download/$RELEASE_TAG/" "$notes"
+      - name: Stage and verify the downloads and push the matching server image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then flags+=(--verify-tag); fi
+          gh release create "$RELEASE_TAG" "${flags[@]}" --target "$GITHUB_SHA" --draft \
+            --title "Asyncvideo $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md" builds/*
+          bash scripts/verify-release-draft.sh "$RELEASE_TAG" builds false
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$SERVER_IMAGE"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --target "$GITHUB_SHA" --draft \
-            --title "Asyncvideo $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md" builds/*
-          bash scripts/verify-release-draft.sh "$GITHUB_REF_NAME" builds false
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+      - name: Recheck the version, tag the merge and publish as Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then bash scripts/tag-patch.sh; fi
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+      - name: Verify the public downloads, update feed, source and server without credentials
+        run: bash scripts/verify-public-release.sh

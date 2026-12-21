@@ -7,16 +7,17 @@ Record a screen or window, stop, and paste the link. Your organization owns the 
 
 ## Downloads
 
-The first public release is waiting for code signing. Published installers will appear on [GitHub Releases](https://github.com/vygandas/asyncvideo.online/releases). To record today, open **New recording** in your server’s web dashboard or [run Asyncvideo locally](#run-locally-with-docker-compose).
+**[Latest installers and release notes](https://github.com/vygandas/asyncvideo.online/releases/latest)** · No GitHub account required. On your Mac, check **Apple menu → About This Mac** to choose Apple silicon or Intel.
 
-Developers can sign in to GitHub, open a successful [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) for a push and download a ZIP from **Artifacts**. Development builds are **unsigned** and require **manual updates**.
+| Platform | [v0.1.0 downloads](https://github.com/vygandas/asyncvideo.online/releases/tag/v0.1.0) |
+| --- | --- |
+| macOS · Apple silicon | [DMG for M-series Macs](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0-arm64.dmg) |
+| macOS · Intel | [DMG for Intel Macs](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0-x64.dmg) |
+| Windows x64 | [EXE installer](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0.exe) |
+| Linux x64 | [AppImage](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0.AppImage) |
+| Server · Linux AMD64 | [Docker image archive](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0-server-linux-amd64.tar.gz) · [Compose setup](docs/hosting.md#prebuilt-server-image) |
 
-| Platform | Artifact | Guide |
-| --- | --- | --- |
-| Linux x64 | `Asyncvideo-ubuntu-latest` | [AppImage](docs/desktop.md#linux-quick-start) |
-| Windows x64 | `Asyncvideo-windows-latest` | [EXE installer](docs/desktop.md#development-builds) |
-| macOS · Apple silicon and Intel | `Asyncvideo-macos-latest` | [DMG](docs/desktop.md#development-builds) |
-| Server · Linux AMD64 | `Asyncvideo-server-linux-amd64` | [Docker image](docs/hosting.md#prebuilt-server-image) |
+[Desktop installation](docs/desktop.md#install-the-recorder) · [Matching source ZIP](https://github.com/vygandas/asyncvideo.online/archive/refs/tags/v0.1.0.zip) · [SHA256SUMS](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/SHA256SUMS) · [Signature](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/SHA256SUMS.sig) · [Public key](docs/releases/update-public.b64) · [Verification guide](docs/releases.md#verify-a-manual-download)
 
 Asyncvideo runs without a vendor login, cloud transcription service or GPU.
 
@@ -27,7 +28,7 @@ Asyncvideo runs without a vendor login, cloud transcription service or GPU.
 
 ## Run locally with Docker Compose
 
-Install Docker with Compose and Node.js 22.20 or newer. From a new checkout run
+On Linux AMD64, [use the prebuilt server image](docs/hosting.md#prebuilt-server-image) to skip the build. To build from source, install Docker with Compose and Node.js 22.20 or newer. From a new checkout run
 
 ```sh
 node scripts/setup-local.mjs
@@ -54,7 +55,7 @@ Enable **Desktop audio** separately for each recording that needs it. In a brows
 
 In **Users**, create accounts for other members. In **API keys**, choose the account and give each device a name. Save the key when shown. Enter the server URL and key in the desktop app. A recorder can manage its owner's videos. Account administration requires a signed-in browser.
 
-Finish pending uploads and quit the app before replacing a development build. In-app updates are reserved for [signed stable releases](docs/releases.md). If your operating system blocks an unsigned build, keep its protections enabled and use the browser recorder.
+Use **Preferences → Check for updates** in the signed desktop app. [Automatic checks](docs/desktop.md#updates) are optional. If your operating system blocks installation, keep its protections enabled and use the browser recorder.
 
 While the recorder is running, press **Ctrl + Shift + Space** to bring it forward. Use **Command + Shift + Space** on macOS. Open **Preferences** to assign another combination or change what happens when you close the window. See [desktop setup](docs/desktop.md) for running from source, OS permissions, local captions and release checks.
 

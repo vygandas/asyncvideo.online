@@ -6,13 +6,13 @@ Run **pnpm check** to validate the SDK graph locally, including the bucket refer
 
 ## Set up a deployment
 
-1. Publish or select a readable image built from this repository. Use a fixed tag. In a new Railway project, set shared variables `ADMIN_EMAIL` and `ADMIN_PASSWORD` with a unique, long password. Keep them out of source control.
-2. From the repository root install the workspace packages, authenticate the Railway CLI and link the intended environment. Set the image name for the configuration process. Replace the sample registry path below.
+1. Use the [current server image](https://github.com/vygandas/asyncvideo.online/releases/latest) (the [example](../docs/hosting.md#prebuilt-server-image) below uses v0.1.0) or a readable image you built from this repository. Use a fixed tag. In a new Railway project, set shared variables `ADMIN_EMAIL` and `ADMIN_PASSWORD` with a unique, long password. Keep them out of source control.
+2. From the repository root install the workspace packages, authenticate the Railway CLI and link the intended environment. Set the image name for the configuration process.
 
 ```sh
 pnpm install --frozen-lockfile
 railway link
-export ASYNCVIDEO_IMAGE=ghcr.io/your-org/your-repo:v0.1.0
+export ASYNCVIDEO_IMAGE=ghcr.io/vygandas/asyncvideo.online:v0.1.0
 railway config plan
 ```
 

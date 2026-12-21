@@ -1,44 +1,46 @@
 # Desktop recorder
 
-## Development builds
+## Install the recorder
 
-The first public release is waiting for code signing. Published installers will appear on [GitHub Releases](https://github.com/vygandas/asyncvideo.online/releases). Development builds are **unsigned** and require **manual updates**. The macOS packages are not notarized. Keep operating system protections enabled. If your device blocks the app, use **New recording** in the web dashboard.
+Choose your installer from the [latest signed release](https://github.com/vygandas/asyncvideo.online/releases/latest). On a Mac, open **Apple menu → About This Mac**. An Apple M-series chip means Apple silicon. An Intel processor means Intel.
 
-1. Sign in to GitHub and open a successful [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) triggered by a push.
-2. Under **Artifacts**, download the ZIP for your operating system and extract it. If the artifact has expired, choose a newer successful run.
-3. Choose the file for your processor. The examples below use development version `0.1.0-preview.1`. The version in your download may differ.
-
-| Platform | Artifact | File inside the ZIP |
+| Platform | Download v0.1.0 | Install |
 | --- | --- | --- |
-| Linux x64 | `Asyncvideo-ubuntu-latest` | `Asyncvideo-0.1.0-preview.1.AppImage` |
-| Windows x64 | `Asyncvideo-windows-latest` | `Asyncvideo Setup 0.1.0-preview.1.exe` |
-| macOS · Apple silicon | `Asyncvideo-macos-latest` | `Asyncvideo-0.1.0-preview.1-arm64.dmg` |
-| macOS · Intel | `Asyncvideo-macos-latest` | `Asyncvideo-0.1.0-preview.1.dmg` |
+| macOS · Apple silicon | [ARM64 DMG](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0-arm64.dmg) | Open the disk image and drag Asyncvideo into Applications. |
+| macOS · Intel | [x64 DMG](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0-x64.dmg) | Open the disk image and drag Asyncvideo into Applications. |
+| Windows x64 | [EXE installer](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0.exe) | Verify the publisher is **Solidmatics Inc.** and run the installer. |
+| Linux x64 | [AppImage](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0.AppImage) | [Make it executable](#linux-quick-start) in a writable directory. |
 
-On Windows, run the installer. On macOS, open the matching disk image and drag Asyncvideo into Applications. For Linux, follow the [quick start](#linux-quick-start). Once installed, [connect to your server](#connect-and-record) using its URL and a device key. If you need a server, see the [hosting guide](hosting.md#prebuilt-server-image).
+The Mac apps are signed and notarized. The Mac ZIP files are for the updater. Windows may show a reputation warning even for a signed installer. [Verify the signed checksums](releases.md#verify-a-manual-download) using the [release public key](releases/update-public.b64). If verification fails or installation is blocked, keep OS protections enabled and use **New recording** in the web dashboard.
 
-### Updates
+Once installed, [connect to your server](#connect-and-record) with its URL and a device key. If you need a server, see the [hosting guide](hosting.md#prebuilt-server-image).
 
-Finish pending uploads and quit Asyncvideo from the tray before replacing a development build. Download the new package from a successful run and install it manually. Keep your app profile. [Signed stable releases](releases.md) support optional in-app update checks.
+## Updates
+
+Open **Preferences → Check for updates**. To enable automatic checks, select **Automatically check GitHub for updates** and **Save settings**. Checks are off by default. Choose **Download**, finish any recordings and uploads, then choose **Restart and install**. See [how verified updates work](releases.md#install-and-update-a-signed-release).
+
+### Development builds
+
+Builds from [GitHub Actions](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) are unsigned and require manual updates. To switch to a stable release, finish uploads, quit from the tray and install the matching package above. Keep your app profile.
 
 ## Linux quick start
 
-In the directory containing the extracted AppImage, run these commands. Adjust the filename to match your build.
+In the directory containing the verified AppImage, replace `0.1.0` with the version you downloaded and run
 
 ~~~sh
-chmod +x Asyncvideo-0.1.0-preview.1.AppImage
-./Asyncvideo-0.1.0-preview.1.AppImage
+chmod +x Asyncvideo-0.1.0.AppImage
+./Asyncvideo-0.1.0.AppImage
 ~~~
 
-On Linux distributions without FUSE, the AppImage also supports extraction into a fresh directory.
+On Linux distributions without FUSE, extract the AppImage into a fresh directory.
 
 ~~~sh
-mkdir -m 700 asyncvideo-0.1.0-preview.1 &&
-  (cd asyncvideo-0.1.0-preview.1 && ../Asyncvideo-0.1.0-preview.1.AppImage --appimage-extract >/dev/null) &&
-  ./asyncvideo-0.1.0-preview.1/squashfs-root/asyncvideo
+mkdir -m 700 asyncvideo-0.1.0 &&
+  (cd asyncvideo-0.1.0 && ../Asyncvideo-0.1.0.AppImage --appimage-extract >/dev/null) &&
+  ./asyncvideo-0.1.0/squashfs-root/asyncvideo
 ~~~
 
-Keep the extracted directory together. On subsequent launches run `./asyncvideo-0.1.0-preview.1/squashfs-root/asyncvideo`. Extract each new build into a fresh directory.
+Keep the extracted directory together. On subsequent launches run `./asyncvideo-0.1.0/squashfs-root/asyncvideo`. Extracted copies require manual updates. Extract each new build into a fresh directory.
 
 For app menu and Wayland integration, use an AppImage integration tool that installs the bundled *online.asyncvideo.recorder.desktop* entry. For a shortcut that works even after quitting, assign a key in your desktop's keyboard settings to the full path of the AppImage or the extracted executable. Clear the app's own shortcut if you use the same combination. Launching again shows the existing recorder.
 
@@ -68,7 +70,7 @@ Wayland uses the desktop shortcut portal. A compositor may require permission or
 4. Choose the screen or window. Use **Pause**, **Resume** and **Stop & share**. During capture the app requests Ctrl or Command + Shift + P for pause/resume and Ctrl or Command + Shift + S for stop. A desktop environment may reserve a shortcut.
 5. The recording is stored in this app profile after Stop. Keep the app open for immediate upload and clipboard delivery. If disconnected, reconnect to the same server and account. Use the download icon on a pending recording for a backup. Clearing profile data can remove pending recordings.
 
-Screen and microphone access are granted by the operating system. On macOS, check Privacy & Security settings and relaunch after changing permissions. On Linux Wayland, a working PipeWire and desktop portal setup is needed. A system picker may offer only the source chosen through the portal. On Windows check microphone privacy settings. The packaged builds are unsigned during development.
+Screen and microphone access are granted by the operating system. On macOS, check Privacy & Security settings and relaunch after changing permissions. On Linux Wayland, a working PipeWire and desktop portal setup is needed. A system picker may offer only the source chosen through the portal. On Windows check microphone privacy settings.
 
 ## Keep the recorder out of the picture
 

@@ -2,28 +2,39 @@
 
 ## Prebuilt server image
 
-The first public release is waiting for code signing. Published downloads will appear on [GitHub Releases](https://github.com/vygandas/asyncvideo.online/releases). For development, the main branch builds a Linux AMD64 Docker image for the API and worker. Use Docker with Compose and Node.js 22.20 or newer.
+Use the image tag and matching source ZIP from the [latest release](https://github.com/vygandas/asyncvideo.online/releases/latest). The examples below use [Asyncvideo v0.1.0](https://github.com/vygandas/asyncvideo.online/releases/tag/v0.1.0). Use one [Linux AMD64 container image](https://github.com/vygandas/asyncvideo.online/pkgs/container/asyncvideo.online) for both the API and worker. Download and extract the [matching source ZIP](https://github.com/vygandas/asyncvideo.online/archive/refs/tags/v0.1.0.zip) for `compose.yaml` and the setup script. Install Docker with Compose and Node.js 22.20 or newer.
 
-1. Sign in to GitHub and open a successful [Check run on main](https://github.com/vygandas/asyncvideo.online/actions/workflows/check.yml?query=branch%3Amain) triggered by a push. The server artifact expires after seven days.
-2. Under **Artifacts**, download `Asyncvideo-server-linux-amd64` and extract the ZIP. Leave `asyncvideo-server.tar.gz` compressed.
-3. Open the commit linked from that run and check out the matching source. Put `asyncvideo-server.tar.gz` beside `compose.yaml` in the repository root.
-
-For a new local installation, run the following in that folder. For a public deployment, configure the [first-start settings](#first-start) in the generated `.env` before starting Compose.
+For a **new installation**, open the extracted folder and run
 
 ~~~sh
-docker load -i asyncvideo-server.tar.gz
 node scripts/setup-local.mjs
+printf '%s\n' 'ASYNCVIDEO_IMAGE=ghcr.io/vygandas/asyncvideo.online:v0.1.0' >> .env
+~~~
+
+For a public deployment, configure the [first-start settings](#first-start) in `.env` before starting the services. Then run
+
+~~~sh
+docker compose pull
+docker compose up -d --no-build --wait
+~~~
+
+Open [localhost:3080](http://localhost:3080) and sign in with the administrator credentials in `.env`. The local setup defaults to `admin@example.test` and generates `ADMIN_PASSWORD`.
+
+**Install from the archive.** If the registry is unavailable, download the [Linux AMD64 server archive](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/Asyncvideo-0.1.0-server-linux-amd64.tar.gz), [SHA256SUMS](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/SHA256SUMS) and [signature](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/SHA256SUMS.sig). [Verify the archive](releases.md#verify-a-manual-download) before loading it. After setting up `.env` above, replace the pull and startup commands with
+
+~~~sh
+docker load -i Asyncvideo-0.1.0-server-linux-amd64.tar.gz
 docker compose pull postgres
 docker compose up -d --no-build --wait
 ~~~
 
-Open [localhost:3080](http://localhost:3080) and sign in with `admin@example.test` and the generated `ADMIN_PASSWORD` in `.env`. For an offline host, transfer and load the `postgres:17-alpine` image too and skip the pull. The server archive supplies `asyncvideo:local` for both API and worker.
+For an offline host, transfer and load the `postgres:17-alpine` image too and skip the pull.
 
-Updates are manual. [Back up the database and media](backup.md) before upgrading. Keep the existing Compose project name, environment file and volumes. Use the Compose files from the same commit as the new archive, load the image, then run `docker compose up -d --no-build --wait` to update both services. Run the setup script only on the first installation.
+**Upgrading.** [Back up the database and media](backup.md) first. Keep the existing Compose project name, environment file and volumes. Use the matching Compose file and set `ASYNCVIDEO_IMAGE` in the existing `.env` to the exact image from the release you are upgrading to. Pull and start both services as above. Skip the first-time setup script.
 
 ## First start
 
-For a private evaluation, follow the [Compose quick start](../README.md). Compose binds the API and PostgreSQL ports to loopback. The server image runs as the Node user, starts the API by default, and contains FFmpeg for the worker. Compose uses the same image for both processes. You can use a published image by setting `ASYNCVIDEO_IMAGE` in `.env`, running `docker compose pull`, then `docker compose up -d --no-build`.
+For a private evaluation, follow the [Compose quick start](../README.md). Compose binds the API and PostgreSQL ports to loopback. The server image runs as the Node user, starts the API by default, and contains FFmpeg for the worker.
 
 For an internet-facing deployment, choose an administrative email and a long random password before first boot. The initial account is created only when the database has no administrator. Changing the environment afterwards does not rotate existing credentials. Preserve access to this account. The prototype has no email password-reset service.
 

@@ -1,9 +1,19 @@
 # Asyncvideo releases
 
+## Automatic patches
+
+Merging a product PR into `main` starts a [signed release](../.github/workflows/release.yml) once the push checks for that exact commit pass. Releases queue one at a time. Each job identifies the merged PR by its target repository, branch and merge SHA. It inspects all changed files, including original names of renamed files. App and package sources, runtime assets, package manifests, lockfiles, Docker, Compose and deployment changes qualify. Manifest and lockfile changes count even when the dependency is a development tool because they affect the build. Direct pushes and changes limited to docs, CI, tests, stories or unrelated developer tooling skip publication. See [the file rules](../scripts/plan-patch.mjs).
+
+For example, the first eligible merge after `v0.1.0` builds `v0.1.1`. The tag sets the version embedded in the installers and signed update manifest. The source package version remains the baseline for development builds. A [release notes template](../scripts/patch-notes.template.md) combines the PR title and comparison link with versioned downloads and installation instructions. The workflow checks the release history again before creating an annotated tag on the merge commit. The same run publishes GitHub downloads and the matching container image. It then downloads each asset without credentials, compares the bytes with the signed build, checks the Latest update feed and verifies the source and container revisions. If this final check fails, the release is already public. Investigate access and file integrity before announcing it.
+
+Review product PR titles, workflow changes and dependency updates before merging. Protect the main branch and release tags. Tag rules must allow the release workflow to create new stable tags. To check a published version, follow [Validate a release](#validate-a-release). After a failure before tagging, resolve the issue and rerun the release if the commit is still eligible. If a draft already exists, inspect its run, commit, image, tag status and signed checksums before retrying. The workflow verifies a draft before creating an automatic tag. Resume only after verifying the exact signed files. Never move an existing tag. Later automatic releases stop when the latest published version and stable tags disagree.
+
 ## Prepare a version
 
-1. Pick a fresh semantic version. Update `apps/desktop/package.json` and write `docs/releases/v<version>.md` in the same commit. Use the [first preview notes](releases/v0.1.0-preview.1.md) as a layout example. Cover user-visible changes, supported platforms, installation, upgrades, limitations, download verification and feedback. Use links pinned to that version. Check each filename against the release output. For stable releases link to the tagged GHCR image and include signature verification instructions.
-2. Run the [validation steps](#validate-a-release). Push the reviewed commit to main. Wait for the **Check** push run to finish successfully for that exact commit, including all three native runners and the server. A branch artifact is a temporary development build.
+Use the following steps for a separately planned manual version or developer preview. Automatic patches need no manual version commit.
+
+1. Pick a fresh semantic version. Update `apps/desktop/package.json` and write `docs/releases/v<version>.md` in the same commit. Use the [first stable notes](releases/v0.1.0.md) as a layout example. Cover user-visible changes, supported platforms, installation, upgrades, limitations, download verification and feedback. Use links pinned to that version. Check each filename against the release output. For stable releases link to the tagged GHCR image and include signature verification instructions.
+2. Run the [validation steps](#validate-a-release). Push the reviewed version preparation commit directly to main. Merging a PR that changes the desktop manifest would trigger a patch release. Wait for the **Check** push run to finish successfully for that exact commit, including all three native runners and the server. A branch artifact is a temporary development build.
 3. Use one of the two paths below. Keep release tags immutable. Fix a published build with a new patch or preview number. Before announcing it, verify the release page, each download, hashes, matching source and server access while signed out. Update the README and desktop and hosting guides to point directly to those verified downloads.
 
 ### Developer preview
@@ -25,7 +35,7 @@ Watch the **Release** workflow through completion. Inspect the published install
 
 ## Install and update a signed release
 
-Choose an installer from a [published GitHub release](https://github.com/vygandas/asyncvideo.online/releases). The [development artifacts](desktop.md#linux-quick-start) built on branches and pull requests are unsigned and have no update feed.
+Choose an installer from a [published GitHub release](https://github.com/vygandas/asyncvideo.online/releases). The [development artifacts](desktop.md#development-builds) built on branches and pull requests are unsigned and have no update feed.
 
 | System | Installation |
 | --- | --- |
@@ -43,16 +53,18 @@ The app contacts GitHub for the repository built into this installer. It sends n
 
 ## Verify a manual download
 
-Obtain the publisher's base64 public key through an independently trusted channel. Save it as `UPDATE_PUBLIC_KEY` in your shell. Download `SHA256SUMS`, `SHA256SUMS.sig` and your installer into the same empty folder. With OpenSSL 3 and GNU coreutils, run the following from that folder. Confirm the installer filename matches a verified line before running it.
+Download the key, signature and checksums from the same version as your installer or server archive. [Latest](https://github.com/vygandas/asyncvideo.online/releases/latest) has the current files.
+
+For example, to verify v0.1.0, save the [v0.1.0 public key](https://raw.githubusercontent.com/vygandas/asyncvideo.online/v0.1.0/docs/releases/update-public.b64) as `update-public.b64`. Confirm its contents with Solidmatics Inc. through an independently trusted channel. Place [SHA256SUMS](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/SHA256SUMS), [SHA256SUMS.sig](https://github.com/vygandas/asyncvideo.online/releases/download/v0.1.0/SHA256SUMS.sig) and the installer or server archive in the same empty folder. With OpenSSL 3 and GNU coreutils, run
 
 ~~~sh
-printf '%s' "$UPDATE_PUBLIC_KEY" | openssl base64 -d -A > update-public.der
+openssl base64 -d -A -in update-public.b64 -out update-public.der &&
 openssl pkeyutl -verify -pubin -keyform DER -inkey update-public.der -rawin \
   -in SHA256SUMS -sigfile SHA256SUMS.sig &&
   sha256sum --check --ignore-missing SHA256SUMS
 ~~~
 
-If either check fails, stop. The checksum list by itself cannot authenticate the release.
+Proceed only if the signature verifies and the output shows `OK` for the exact filename you downloaded. The checksum list by itself cannot authenticate the release.
 
 ## Configure a publisher
 
@@ -103,5 +115,5 @@ Keep the update key stable across releases. To rotate it, publish a transition r
 
 1. Run `pnpm check` and `pnpm dist:desktop`. On Linux with Xvfb, run `sh scripts/virtual-display.sh pnpm exec node scripts/test-updater.mjs`. It builds a temporary AppImage with an ephemeral public key, rejects a modified feed, accepts a signed update and checks opt-in and idle behavior. It never publishes or installs the test update.
 2. Check the [desktop workflow](../.github/workflows/desktop.yml) for the exact commit. All native runners open the packaged app and exercise Preferences. Complete the [native recording checklist](desktop.md#native-release-checks) on each supported OS.
-3. The [tag workflow](../.github/workflows/release.yml) validates credentials, signs and verifies the Windows installer and app, verifies notarization for both macOS ZIP apps and disk images, and tests the AppImage. Missing credentials or an incomplete artifact set fail the release. The publish job signs the update manifest and checksums, publishes the corresponding GHCR image, uploads the files to a draft and then makes it public.
+3. The [tag workflow](../.github/workflows/release.yml) validates credentials, signs and verifies the Windows installer and app, verifies notarization for both macOS ZIP apps and disk images, and tests the AppImage. Missing credentials or an incomplete artifact set fail the release. The publish job signs the update manifest and checksums, verifies the draft uploads, pushes the corresponding GHCR image, creates the automatic patch tag if needed and publishes the release.
 4. Verify a fresh install and an upgrade from the previous release on each OS. Confirm an active recording or upload prevents restarting, choosing **Later** keeps the app open, and completing a restart retains the connection and local recordings. Check unsigned development builds have no update controls.

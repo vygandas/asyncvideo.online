@@ -69,6 +69,6 @@ Inspect the screenshots in *test-results/* and click through the affected screen
 
 ## Releases
 
-Set the desktop version, write the matching [release notes](docs/releases/v0.1.0-preview.1.md) and follow the [release checklist](docs/releases.md#prepare-a-version). Branch builds are unsigned development packages. [Draft preview](.github/workflows/preview.yml) collects the checked installers and server archive for review. Pushing a stable `vX.Y.Z` tag triggers [signed publication](.github/workflows/release.yml). Confirm the downloads, matching source and container image are available without signing in before announcing a release.
+Give product PRs a clear title that explains the change to users. After a product PR merges into `main` and passes all checks, [Release](.github/workflows/release.yml) signs and publishes a patch version. The title appears in the release notes. The workflow skips documentation, CI and test-only changes. Leave versioning and tagging to the workflow for these patches. See [the release guide](docs/releases.md) for manual versions, verification and recovery.
 
 Report suspected security problems privately to the repository maintainers. Avoid posting private recordings, access keys or share URLs in issues.

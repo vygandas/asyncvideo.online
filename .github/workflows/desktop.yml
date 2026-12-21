@@ -1,6 +1,10 @@
 name: Desktop
 on:
   workflow_call:
+    inputs:
+      stable_tag:
+        type: string
+        default: ''
     secrets:
       CSC_LINK:
         required: false
@@ -19,9 +23,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.ref_type == 'tag' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
-    timeout-minutes: 65
+        os: ${{ fromJSON(inputs.stable_tag && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
+    timeout-minutes: 120
     runs-on: ${{ matrix.os }}
+    env:
+      RELEASE_TAG: ${{ inputs.stable_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -33,20 +39,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Package unsigned development build
-        if: github.ref_type != 'tag'
+        if: inputs.stable_tag == ''
         run: pnpm dist:desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Build release renderer
-        if: github.ref_type == 'tag'
+        if: inputs.stable_tag != ''
         run: pnpm --filter @asyncvideo/desktop build
       - name: Package AppImage
-        if: github.ref_type == 'tag' && runner.os == 'Linux'
+        if: inputs.stable_tag != '' && runner.os == 'Linux'
         env:
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
-        run: pnpm --filter @asyncvideo/desktop release
+        run: GITHUB_REF_NAME="$RELEASE_TAG" pnpm --filter @asyncvideo/desktop release
       - name: Sign, notarize and verify both macOS architectures
-        if: github.ref_type == 'tag' && runner.os == 'macOS'
+        if: inputs.stable_tag != '' && runner.os == 'macOS'
         env:
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -55,14 +61,19 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          export GITHUB_REF_NAME="$RELEASE_TAG"
           pnpm --filter @asyncvideo/desktop release
           bash scripts/verify-macos.sh
       - name: Check packaged recorder
         if: runner.os != 'Linux'
-        run: node scripts/smoke-desktop.mjs
+        shell: bash
+        run: |
+          if [[ -n "$RELEASE_TAG" ]]; then export GITHUB_REF_TYPE=tag; fi
+          node scripts/smoke-desktop.mjs
       - name: Test Linux capture, system shortcuts and AppImage
         if: runner.os == 'Linux'
         run: |
+          if [[ -n "$RELEASE_TAG" ]]; then export GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$RELEASE_TAG"; fi
           sudo apt-get update
           sudo apt-get install -y xvfb xauth xdotool ffmpeg desktop-file-utils
           sh scripts/virtual-display.sh node scripts/smoke-desktop.mjs

@@ -12,9 +12,9 @@ jobs:
   sign:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'push' && github.ref_type == 'tag' &&
-      github.ref_name == inputs.stable_tag && startsWith(github.ref_name, 'v') &&
-      !contains(github.ref_name, '-') && !contains(github.ref_name, '+'))
+      (github.event_name == 'push' && startsWith(inputs.stable_tag, 'v') &&
+      !contains(inputs.stable_tag, '-') && !contains(inputs.stable_tag, '+') &&
+      (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name == inputs.stable_tag)))
     runs-on: windows-latest
     timeout-minutes: 65
     environment: windows-signing
@@ -41,6 +41,7 @@ jobs:
       - name: Sign and verify the Windows installer and recorder
         id: package
         env:
+          RELEASE_TAG: ${{ inputs.stable_tag }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_ENDPOINT: ${{ vars.AZURE_ENDPOINT }}
@@ -50,6 +51,7 @@ jobs:
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
         shell: pwsh
         run: |
+          $env:GITHUB_REF_NAME = $env:RELEASE_TAG
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
             $env:GITHUB_REF_NAME = 'v0.0.0'
             $env:UPDATE_PUBLIC_KEY = node -p "require('node:crypto').generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64')"
@@ -81,7 +83,7 @@ jobs:
           $env:GITHUB_REF_TYPE = 'tag'
           node scripts/smoke-desktop.mjs "$root"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+        if: github.event_name == 'push' && inputs.stable_tag != ''
         with:
           name: Asyncvideo-windows-latest
           if-no-files-found: error
