@@ -77,6 +77,8 @@ Self-hosting an Asyncvideo server does not require code-signing credentials. Onl
 2. Download the certificate. Export the certificate and matching private key as a password-protected `.p12` from Keychain Access. Back up the signing identity securely. Set `CSC_KEY_PASSWORD` to the export password. Send the encoded identity directly to GitHub from a trusted machine with `openssl base64 -A -in developer-id.p12 | gh secret set CSC_LINK --repo "$REPOSITORY"`.
 3. Set the Apple Account email, team ID and a dedicated [app-specific password](https://support.apple.com/en-us/102654) for [notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Keep the Apple Account password out of CI.
 
+To check these five secrets before a release, run [Test macOS signing](../.github/workflows/macos-signing.yml) from **Actions → Run workflow → main**. This uses the real signing identity and submits both Mac apps and both disk images to Apple. It checks each architecture, the publisher, camera and microphone entitlements, stapled tickets and Gatekeeper. The runner also opens the native app and checks update preferences. Test packages use version `0.0.0` and a temporary update key. They stay on the disposable runner. This workflow creates no tag, release or downloadable artifact.
+
 ### Update signatures
 
 To create an Ed25519 keypair once, use an access-controlled folder **outside the checkout**. The following commands use OpenSSL and an authenticated GitHub CLI. Set `REPOSITORY` to your own `owner/repo`. Back up the private key securely and publish only the public key for users to verify.

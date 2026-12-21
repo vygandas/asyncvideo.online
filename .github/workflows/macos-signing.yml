@@ -1,0 +1,40 @@
+name: Test macOS signing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: macos-signing-test
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @asyncvideo/desktop build
+      - name: Sign and notarize the two test apps
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          key=$(node -p "require('node:crypto').generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64')")
+          GITHUB_REF_NAME=v0.0.0 UPDATE_PUBLIC_KEY="$key" pnpm --filter @asyncvideo/desktop release
+      - name: Verify the apps and notarize both disk images
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: GITHUB_REF_NAME=v0.0.0 bash scripts/verify-macos.sh
+      - name: Launch the signed recorder and check update preferences
+        run: GITHUB_REF_TYPE=tag node scripts/smoke-desktop.mjs
