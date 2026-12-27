@@ -5,7 +5,7 @@
   "dependencies": {
     "@asyncvideo/api-client": "workspace:*",
     "@asyncvideo/contracts": "workspace:*",
-    "@reduxjs/toolkit": "^2.16.0",
+    "@reduxjs/toolkit": "^2.17.0",
     "idb": "^8.0.3",
     "lucide-react": "^0.552.0",
     "react": "^19.2.0",
